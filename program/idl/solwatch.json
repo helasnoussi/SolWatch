@@ -1,0 +1,424 @@
+{
+  "address": "2C4pPTDk8JEYxEJbvFQwsZ3SwAyhxkHRyNEZW5wYKTKA",
+  "metadata": {
+    "name": "solwatch",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "SolWatch: on-chain proof registry for AI-detected Solana protocol announcements"
+  },
+  "docs": [
+    "SolWatch keeps a tamper-evident, timestamped trail of the alerts its AI",
+    "agent raises about Solana protocol announcements."
+  ],
+  "instructions": [
+    {
+      "name": "init_registry",
+      "docs": [
+        "Creates the alert registry for the signing agent wallet."
+      ],
+      "discriminator": [
+        131,
+        22,
+        4,
+        103,
+        24,
+        94,
+        163,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "registry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  103,
+                  105,
+                  115,
+                  116,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "log_alert",
+      "docs": [
+        "Records the hashes of one alert in a new sequential PDA."
+      ],
+      "discriminator": [
+        90,
+        181,
+        179,
+        139,
+        211,
+        106,
+        208,
+        95
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "registry"
+          ]
+        },
+        {
+          "name": "registry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  103,
+                  105,
+                  115,
+                  116,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
+        },
+        {
+          "name": "alert",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  101,
+                  114,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "registry"
+              },
+              {
+                "kind": "account",
+                "path": "registry.alert_count",
+                "account": "Registry"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "LogAlertArgs"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Alert",
+      "discriminator": [
+        222,
+        249,
+        201,
+        72,
+        250,
+        104,
+        125,
+        1
+      ]
+    },
+    {
+      "name": "Registry",
+      "discriminator": [
+        47,
+        174,
+        110,
+        246,
+        184,
+        182,
+        252,
+        218
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "AlertLogged",
+      "discriminator": [
+        128,
+        27,
+        172,
+        97,
+        218,
+        252,
+        228,
+        144
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "Unauthorized",
+      "msg": "Only the registry authority can log alerts"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidSeverity",
+      "msg": "Severity must be between 1 and 3"
+    },
+    {
+      "code": 6002,
+      "name": "InvalidCategory",
+      "msg": "Unknown alert category"
+    },
+    {
+      "code": 6003,
+      "name": "CounterOverflow",
+      "msg": "Alert counter overflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "Alert",
+      "docs": [
+        "Timestamped proof of one alert. Only hashes are stored: the full text lives",
+        "off-chain, and anyone can recompute the hashes to check it was not altered."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "registry",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u64"
+          },
+          {
+            "name": "url_hash",
+            "docs": [
+              "sha256 of the watched page URL"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "content_hash",
+            "docs": [
+              "sha256 of the page content the agent analysed"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "summary_hash",
+            "docs": [
+              "sha256 of the AI summary that was spoken to the user"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "severity",
+            "type": "u8"
+          },
+          {
+            "name": "category",
+            "type": "u8"
+          },
+          {
+            "name": "logged_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AlertLogged",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "registry",
+            "type": "pubkey"
+          },
+          {
+            "name": "alert",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u64"
+          },
+          {
+            "name": "url_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "summary_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "severity",
+            "type": "u8"
+          },
+          {
+            "name": "category",
+            "type": "u8"
+          },
+          {
+            "name": "logged_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LogAlertArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "url_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "content_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "summary_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "severity",
+            "type": "u8"
+          },
+          {
+            "name": "category",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Registry",
+      "docs": [
+        "One registry per agent wallet. Counts alerts so every alert gets a unique,",
+        "sequential PDA that anyone can enumerate."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "alert_count",
+            "type": "u64"
+          },
+          {
+            "name": "critical_count",
+            "type": "u64"
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ]
+}

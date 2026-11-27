@@ -1,0 +1,108 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { deleteWatch, publishDemoPost, toggleWatch } from "./actions";
+
+export type WatchRow = {
+  id: string;
+  url: string;
+  label: string;
+  active: boolean;
+  last_checked_at: string | null;
+  last_status: string | null;
+};
+
+export function WatchList({ watches, demoUrl }: { watches: WatchRow[]; demoUrl: string }) {
+  if (watches.length === 0) {
+    return <p className="mt-4 text-sm text-muted">No pages yet. Add a protocol blog or announcements page.</p>;
+  }
+  return (
+    <ul className="mt-4 space-y-2">
+      {watches.map((w) => (
+        <WatchItem key={w.id} watch={w} isDemo={w.url === demoUrl} />
+      ))}
+    </ul>
+  );
+}
+
+function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  async function checkNow() {
+    setChecking(true);
+    setResult(null);
+    try {
+      const res = await fetch(`/api/watches/${watch.id}/check`, { method: "POST" });
+      const body = await res.json();
+      setResult(
+        body.status === "alert"
+          ? "New alert!"
+          : body.status === "baseline"
+            ? "Snapshot saved. Future changes will be detected."
+            : body.status === "unchanged"
+              ? "No change since last check."
+              : body.status === "insignificant"
+                ? "Changed, but nothing worth an alert."
+                : `Error: ${body.error ?? res.statusText}`,
+      );
+    } catch (e) {
+      setResult(`Error: ${(e as Error).message}`);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <li className="rounded-2xl border border-border bg-surface p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="truncate font-medium">{watch.label}</div>
+          <a href={watch.url} target="_blank" rel="noreferrer" className="block truncate text-xs text-muted hover:underline">
+            {watch.url}
+          </a>
+        </div>
+        <label className="flex shrink-0 items-center gap-1 text-xs text-muted">
+          <input
+            type="checkbox"
+            checked={watch.active}
+            disabled={pending}
+            onChange={(e) => startTransition(() => toggleWatch(watch.id, e.target.checked))}
+          />
+          active
+        </label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <button
+          onClick={checkNow}
+          disabled={checking}
+          className="rounded-full bg-sol-purple/20 px-3 py-1 text-sol-purple hover:bg-sol-purple/30 disabled:opacity-60"
+        >
+          {checking ? "Agent working…" : "Check now"}
+        </button>
+        {isDemo && (
+          <button
+            onClick={() => startTransition(() => publishDemoPost())}
+            disabled={pending}
+            className="rounded-full bg-sol-green/15 px-3 py-1 text-sol-green hover:bg-sol-green/25 disabled:opacity-60"
+          >
+            Publish a demo announcement
+          </button>
+        )}
+        <button
+          onClick={() => confirm("Stop watching this page?") && startTransition(() => deleteWatch(watch.id))}
+          className="ml-auto text-muted hover:text-red-400"
+        >
+          Remove
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-muted">
+        {result ??
+          (watch.last_checked_at
+            ? `Last check ${new Date(watch.last_checked_at).toLocaleString()} · ${watch.last_status}`
+            : "Never checked")}
+      </p>
+    </li>
+  );
+}

@@ -1,0 +1,91 @@
+# SolWatch
+
+**AI agent tracking Solana protocol announcements, delivering curated voice alerts with verifiable on-chain proof.**
+
+Built for the Dev3pack Global Hackathon (co-hosted by Solana).
+
+## Deployments (Solana devnet)
+
+| What | Address |
+|---|---|
+| SolWatch program | [`2C4pPTDk8JEYxEJbvFQwsZ3SwAyhxkHRyNEZW5wYKTKA`](https://explorer.solana.com/address/2C4pPTDk8JEYxEJbvFQwsZ3SwAyhxkHRyNEZW5wYKTKA?cluster=devnet) |
+| Agent wallet (signs every proof) | [`B7ZDvZfrBsX4iMt7fzVYjESie2zd6VB21iG8ohTAwo8K`](https://explorer.solana.com/address/B7ZDvZfrBsX4iMt7fzVYjESie2zd6VB21iG8ohTAwo8K?cluster=devnet) |
+| Agent registry PDA | [`8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7`](https://explorer.solana.com/address/8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7?cluster=devnet) |
+
+Live demo: _coming soon_
+
+## How it works
+
+```
+watched page ──► Firecrawl (scrape + change tracking)
+                    │ diff
+                    ▼
+                 Claude (is it significant? title, spoken summary, severity, category)
+                    │
+          ┌─────────┴──────────┐
+          ▼                    ▼
+   ElevenLabs voice      Solana program: log_alert
+   (MP3 → Supabase        (sha256 of URL, page content and summary,
+    Storage)               severity, category, on-chain timestamp)
+          └─────────┬──────────┘
+                    ▼
+        Supabase (alerts table) ──Realtime──► dashboard plays the alert
+```
+
+1. **Watch.** A user adds official protocol pages (blog, announcements, governance forum).
+2. **Detect.** A cron job (or the "Check now" button) scrapes each page with Firecrawl change tracking.
+3. **Judge.** Claude reads the diff, ignores cosmetic noise, and writes a short alert meant to be heard.
+4. **Speak.** ElevenLabs turns the alert into audio, stored privately in Supabase Storage.
+5. **Prove.** The agent wallet calls the SolWatch Anchor program, which stores the hashes in a new Alert PDA with the on-chain clock time.
+6. **Verify.** Anyone can open `/proof/<alert PDA>`: the page reads the account directly from Solana and re-hashes the alert text in the browser to show it was not altered.
+
+## Solana program
+
+Anchor 1.2.2, in [`program/`](program/).
+
+- `init_registry` creates one `Registry` PDA per agent wallet: `["registry", authority]`.
+- `log_alert(url_hash, content_hash, summary_hash, severity, category)` creates an `Alert` PDA at `["alert", registry, alert_count]`, stamps it with `Clock::unix_timestamp`, increments the counters (`alert_count`, `critical_count`) and emits an `AlertLogged` event. Only the registry authority can log alerts; severity must be 1–3 and category 0–6.
+- Only hashes go on-chain: the text stays private, but its integrity can be proven.
+
+The TypeScript client in `app/src/generated/solwatch` is generated from the IDL with [Codama](https://github.com/codama-idl/codama) and used with `@solana/kit` 8 plugin clients (transactions v1).
+
+## Stack
+
+Next.js 16 · Supabase (Auth, Postgres + RLS, Realtime, Storage) · Firecrawl · Claude (Anthropic API) · ElevenLabs · Anchor / Rust · @solana/kit · Codama · LiteSVM · Vercel.
+
+## Run it locally
+
+Requirements: Node 20+, Rust, Solana CLI, Anchor 1.2.2.
+
+### 1. Program
+
+```bash
+cd program
+anchor build
+cargo test            # LiteSVM tests
+anchor deploy --provider.cluster devnet   # only if you deploy your own copy
+```
+
+If you deploy your own copy, update the program ID (`anchor keys sync`), copy the new IDL to `program/idl/solwatch.json` and run `npm run codama` in `app/`.
+
+### 2. Supabase
+
+1. Create a project, open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql).
+2. **Authentication → URL Configuration**: set the Site URL to your app URL and add `<app URL>/auth/callback` to the redirect URLs.
+
+### 3. App
+
+```bash
+cd app
+cp .env.example .env.local   # fill in the values
+npm install
+npm run dev
+```
+
+Create an agent wallet with `solana-keygen new -o agent.json`, fund it on devnet, and paste the file content (a JSON array) into `SOLANA_AGENT_SECRET_KEY`.
+
+Open http://localhost:3000, sign in, then click **"Try it with our demo protocol blog"**: press **Check now** once to take a snapshot, **Publish a demo announcement**, then **Check now** again to hear the alert and get its on-chain proof.
+
+## License
+
+MIT

@@ -1,0 +1,29 @@
+pub mod constants;
+pub mod error;
+pub mod instructions;
+pub mod state;
+
+use anchor_lang::prelude::*;
+
+pub use constants::*;
+pub use instructions::*;
+pub use state::*;
+
+declare_id!("2C4pPTDk8JEYxEJbvFQwsZ3SwAyhxkHRyNEZW5wYKTKA");
+
+/// SolWatch keeps a tamper-evident, timestamped trail of the alerts its AI
+/// agent raises about Solana protocol announcements.
+#[program]
+pub mod solwatch {
+    use super::*;
+
+    /// Creates the alert registry for the signing agent wallet.
+    pub fn init_registry(ctx: Context<InitRegistry>) -> Result<()> {
+        instructions::init_registry::handle_init_registry(ctx)
+    }
+
+    /// Records the hashes of one alert in a new sequential PDA.
+    pub fn log_alert(ctx: Context<LogAlert>, args: LogAlertArgs) -> Result<()> {
+        instructions::log_alert::handle_log_alert(ctx, args)
+    }
+}

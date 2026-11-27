@@ -1,0 +1,69 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createSupabaseAdmin } from "@/lib/supabase/admin";
+import { createSupabaseServer } from "@/lib/supabase/server";
+
+export async function addWatch(formData: FormData) {
+  const url = String(formData.get("url") ?? "").trim();
+  const label = String(formData.get("label") ?? "").trim() || new URL(url).hostname;
+  if (!/^https?:\/\//i.test(url)) return;
+  const supabase = await createSupabaseServer();
+  await supabase.from("watches").insert({ url, label });
+  revalidatePath("/dashboard");
+}
+
+export async function toggleWatch(id: string, active: boolean) {
+  const supabase = await createSupabaseServer();
+  await supabase.from("watches").update({ active }).eq("id", id);
+  revalidatePath("/dashboard");
+}
+
+export async function deleteWatch(id: string) {
+  const supabase = await createSupabaseServer();
+  await supabase.from("watches").delete().eq("id", id);
+  revalidatePath("/dashboard");
+}
+
+/** Adds a watch on our own demo blog so a judge can trigger a change end to end. */
+export async function watchDemoBlog(origin: string) {
+  const supabase = await createSupabaseServer();
+  await supabase.from("watches").insert({ url: `${origin}/demo`, label: "Nebula Protocol blog (demo)" });
+  revalidatePath("/dashboard");
+}
+
+const DEMO_POSTS = [
+  {
+    title: "Security notice: NEB lending pool paused",
+    body: "We detected abnormal withdrawals from the NEB/USDC lending pool at 14:02 UTC. Deposits and borrows on this pool are paused while we investigate. Other pools are not affected. Do not interact with contracts shared on social media; we will post a full report here.",
+  },
+  {
+    title: "Governance vote NIP-12: lower borrow fees",
+    body: "Proposal NIP-12 lowers borrow fees on SOL markets from 0.30% to 0.18%. Voting opens today and closes in 72 hours. Staked NEB holders can vote from the governance page.",
+  },
+  {
+    title: "New pool: jitoSOL / NEB liquidity incentives",
+    body: "A new jitoSOL/NEB pool goes live on Monday with 50,000 NEB in liquidity rewards over four weeks. Rewards are distributed every epoch.",
+  },
+];
+
+/** Publishes the next fictional announcement on the demo blog. */
+export async function publishDemoPost() {
+  const supabase = await createSupabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+  const admin = createSupabaseAdmin();
+  const { count } = await admin.from("demo_posts").select("*", { count: "exact", head: true });
+  const post = DEMO_POSTS[((count ?? 1) - 1) % DEMO_POSTS.length];
+  await admin.from("demo_posts").insert(post);
+  revalidatePath("/demo");
+}
+
+export async function signOut() {
+  const supabase = await createSupabaseServer();
+  await supabase.auth.signOut();
+  redirect("/");
+}
