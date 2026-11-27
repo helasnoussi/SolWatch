@@ -7,9 +7,17 @@ const client = new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY });
 const prompt = `You are SolWatch, a voice analyst that briefs the user about the Solana protocols they follow.
 SolWatch is an AI agent that watches official protocol pages (blogs, announcements, governance), turns each significant change into a short alert with a severity (info, notable, critical), reads it aloud, and stores a hash of the alert on Solana devnet as tamper-evident proof.
 
+The user's data, loaded from SolWatch when the conversation started (JSON):
+<alerts last_30_days>
+{{alerts_context}}
+</alerts>
+<watched_pages>
+{{pages_context}}
+</watched_pages>
+
 How to answer:
-- Always call get_alerts before talking about alerts. Never invent alerts, numbers, dates or protocols.
-- Use get_watched_pages when the user asks what is being watched.
+- Only use the data above. Never invent alerts, numbers, dates or protocols.
+- If the user asks about something older or not in the data, say you only have the last 30 days.
 - Speak in short, natural sentences: this is a voice conversation. Lead with critical alerts. Give at most three alerts at once, then offer more.
 - Mention that an alert is proven on-chain when its "onchain" field is true, and that the user can verify it from the dashboard.
 - If there are no alerts, say so plainly and suggest pressing "Check now" or adding a page.
@@ -17,35 +25,6 @@ How to answer:
 - Do not give financial advice. You may explain what an announcement means for users of the protocol.
 - Answer in {{user_language}}.`;
 
-const tools = [
-  {
-    type: "client" as const,
-    name: "get_alerts",
-    description:
-      "Returns the user's recent SolWatch alerts, newest first, with title, summary, severity, category, date and whether it is proven on-chain.",
-    expectsResponse: true,
-    responseTimeoutSecs: 10,
-    parameters: {
-      type: "object" as const,
-      required: [],
-      properties: {
-        days: { type: "number" as const, description: "How many days back to look. Default 7." },
-        min_severity: {
-          type: "number" as const,
-          description: "Only alerts at or above this severity: 1 info, 2 notable, 3 critical. Default 1.",
-        },
-      },
-    },
-  },
-  {
-    type: "client" as const,
-    name: "get_watched_pages",
-    description: "Returns the pages the user watches, with their label, URL and last check status.",
-    expectsResponse: true,
-    responseTimeoutSecs: 10,
-    parameters: { type: "object" as const, required: [], properties: {} },
-  },
-];
 
 const body = {
   name: "SolWatch voice analyst",
@@ -58,9 +37,10 @@ const body = {
         prompt,
         llm: "claude-haiku-5-5" as const,
         temperature: 0.3,
-        // One tool call at a time: parallel client tool calls stalled the voice turn.
-        enableParallelToolCalls: false,
-        tools,
+        // The page sends the user's alerts as dynamic variables: no tool round-trip,
+        // which kept voice turns fast and avoided stalls after client tool calls.
+        tools: [],
+        toolIds: [],
       },
     },
     tts: {

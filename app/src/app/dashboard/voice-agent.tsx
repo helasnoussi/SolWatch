@@ -15,20 +15,20 @@ const FIRST_MESSAGES: Record<string, string> = {
   it: "Ciao, sono SolWatch. Vuoi un breve riepilogo dei tuoi ultimi avvisi?",
 };
 
-/** Client tools: they run in the browser with the user's session, so RLS limits them to the user's own data. */
-const clientTools = {
-  get_alerts: async (params: { days?: number; min_severity?: number }) => {
-    const days = Math.min(Math.max(Number(params?.days) || 7, 1), 90);
-    const minSeverity = Math.min(Math.max(Number(params?.min_severity) || 1, 1), 3);
+/**
+ * The user's data for the agent. Read in the browser with the user's session,
+ * so RLS limits it to their own alerts and pages.
+ */
+const loadContext = {
+  alerts: async (days = 30) => {
     const since = new Date(Date.now() - days * 86_400_000).toISOString();
     const { data, error } = await createSupabaseBrowser()
       .from("alerts")
       .select("title, summary, severity, category, created_at, tx_signature, watches(label)")
       .gte("created_at", since)
-      .gte("severity", minSeverity)
       .order("severity", { ascending: false })
       .order("created_at", { ascending: false })
-      .limit(10);
+      .limit(15);
     if (error) return `Error reading alerts: ${error.message}`;
     return JSON.stringify({
       days,
@@ -44,7 +44,7 @@ const clientTools = {
       })),
     });
   },
-  get_watched_pages: async () => {
+  pages: async () => {
     const { data, error } = await createSupabaseBrowser()
       .from("watches")
       .select("label, url, active, last_checked_at, last_status");
@@ -65,7 +65,6 @@ function VoiceAgentPanel({ language }: { language: string }) {
   const [error, setError] = useState<string | null>(null);
   const [lastLine, setLastLine] = useState<string | null>(null);
   const conversation = useConversation({
-    clientTools,
     onError: (message) => setError(String(message)),
     onMessage: ({ message, source }) => setLastLine(`${source === "user" ? "You" : "SolWatch"}: ${message}`),
   });
@@ -81,12 +80,15 @@ function VoiceAgentPanel({ language }: { language: string }) {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? res.statusText);
       const code = isLanguageCode(language) ? language : "en";
+      const [alertsContext, pagesContext] = await Promise.all([loadContext.alerts(), loadContext.pages()]);
       conversation.startSession({
         signedUrl: body.signedUrl,
         connectionType: "websocket",
         dynamicVariables: {
           user_language: LANGUAGES[code],
           greeting: FIRST_MESSAGES[code] ?? FIRST_MESSAGES.en,
+          alerts_context: alertsContext,
+          pages_context: pagesContext,
         },
         overrides: {
           agent: { language: code },
