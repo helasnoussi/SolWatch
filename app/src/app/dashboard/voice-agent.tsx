@@ -82,8 +82,8 @@ function VoiceAgentPanel({ language }: { language: string }) {
       if (!res.ok) throw new Error(body.error ?? res.statusText);
       const code = isLanguageCode(language) ? language : "en";
       conversation.startSession({
-        conversationToken: body.token,
-        connectionType: "webrtc",
+        signedUrl: body.signedUrl,
+        connectionType: "websocket",
         dynamicVariables: { user_language: LANGUAGES[code] },
         overrides: {
           agent: { language: code, firstMessage: FIRST_MESSAGES[code] ?? FIRST_MESSAGES.en },

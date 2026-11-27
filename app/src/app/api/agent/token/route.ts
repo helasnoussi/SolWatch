@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
 /**
- * Short-lived WebRTC token for the ElevenAgents voice analyst. The agent is
+ * Short-lived signed URL for the ElevenAgents voice analyst. The agent is
  * private (auth enabled), so only signed-in SolWatch users can talk to it.
  */
 export async function GET() {
@@ -17,6 +17,6 @@ export async function GET() {
   if (!agentId) return NextResponse.json({ error: "voice agent not configured" }, { status: 503 });
 
   const client = new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY });
-  const { token } = await client.conversationalAi.conversations.getWebrtcToken({ agentId });
-  return NextResponse.json({ token });
+  const { signedUrl } = await client.conversationalAi.conversations.getSignedUrl({ agentId });
+  return NextResponse.json({ signedUrl });
 }
