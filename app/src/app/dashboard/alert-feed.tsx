@@ -85,7 +85,24 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
     }
     window.addEventListener(ALERT_EVENT, onCheckedAlert);
 
+    // Safety net for alerts that arrive by Firecrawl webhook while the realtime
+    // socket is down: poll for anything newer than what the feed already shows.
+    let since = new Date().toISOString();
+    const poll = window.setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      const { data } = await supabase
+        .from("alerts")
+        .select("*")
+        .gt("created_at", since)
+        .order("created_at", { ascending: true });
+      for (const row of (data ?? []) as AlertRow[]) {
+        since = row.created_at > since ? row.created_at : since;
+        await addAlert(row);
+      }
+    }, 10_000);
+
     return () => {
+      window.clearInterval(poll);
       window.removeEventListener(ALERT_EVENT, onCheckedAlert);
       supabase.removeChannel(channel);
     };
