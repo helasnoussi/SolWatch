@@ -26,7 +26,11 @@ You receive the change detected on a page since the last check. Decide whether i
 Significant: new pools, token launches or airdrops, governance proposals and votes, security incidents or exploits, fee or parameter changes, deprecations, migrations, partnerships, deadlines.
 Not significant: typo fixes, cosmetic or layout edits, cookie banners, date or counter updates, reordered navigation.
 
-Severity 3 is for anything that needs action soon (exploit, paused contracts, migration deadline, vote closing). Severity 2 for notable news. Severity 1 for minor but relevant information.
+Severity, be conservative:
+- 3 critical: users' funds or access are at risk or need action within about 24 hours (exploit or hack, paused or frozen contracts, emergency upgrade, withdrawal deadline, depeg).
+- 2 notable: news users should know about soon but that is not urgent (governance proposals and votes, fee or parameter changes, new pools or tokens, migrations with a deadline beyond a few days, partnerships).
+- 1 info: minor but relevant (roadmaps, recaps, community calls, docs updates).
+When several changes appear in one diff, rate the alert by the most severe one.
 
 Write the title and the summary in {LANGUAGE}. The summary will be converted to speech: use plain spoken sentences, spell out symbols, keep it under 60 words. Keep protocol and token names as they are.
 

@@ -29,14 +29,23 @@ const severityStyle: Record<number, string> = {
 
 export const ALERT_EVENT = "solwatch:alert";
 
-/** Severity jingle (ElevenLabs Sound Effects), then the spoken alert. */
+/** Alerts are read one after another: severity jingle (ElevenLabs Sound Effects), then the voice. */
+let playback: Promise<void> = Promise.resolve();
+
+function playClip(url: string) {
+  return new Promise<void>((resolve) => {
+    const audio = new Audio(url);
+    audio.addEventListener("ended", () => resolve(), { once: true });
+    audio.addEventListener("error", () => resolve(), { once: true });
+    audio.play().catch(() => resolve());
+  });
+}
+
 function playAlert(severity: number, voiceUrl: string | null) {
-  const jingle = new Audio(`/sounds/severity-${severity}.mp3`);
-  const speak = () => {
-    if (voiceUrl) new Audio(voiceUrl).play().catch(() => {});
-  };
-  jingle.addEventListener("ended", speak, { once: true });
-  jingle.play().catch(speak);
+  playback = playback.then(async () => {
+    await playClip(`/sounds/severity-${severity}.mp3`);
+    if (voiceUrl) await playClip(voiceUrl);
+  });
 }
 
 export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAlerts: AlertRow[] }) {
