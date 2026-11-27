@@ -3,6 +3,7 @@ import { analyzeChange } from "./analyze";
 import { scrapePage } from "./firecrawl";
 import { sha256, toHex } from "./hash";
 import { logAlertOnchain } from "./solana/agent";
+import { LANGUAGES, isLanguageCode } from "./languages";
 import { createSupabaseAdmin } from "./supabase/admin";
 import { speak } from "./voice";
 
@@ -51,11 +52,18 @@ export async function checkWatch(watch: Watch): Promise<CheckResult> {
       return { status: "unchanged" };
     }
 
+    const { data: profile } = await db
+      .from("profiles")
+      .select("language")
+      .eq("user_id", watch.user_id)
+      .maybeSingle();
+    const code = profile?.language ?? "en";
     const verdict = await analyzeChange({
       url: watch.url,
       label: watch.label,
       diff: page.diff,
       markdown: page.markdown,
+      language: isLanguageCode(code) ? LANGUAGES[code] : "English",
     });
     if (!verdict.is_significant) {
       await markStatus("insignificant", contentHash);

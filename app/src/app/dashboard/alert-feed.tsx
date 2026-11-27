@@ -27,6 +27,16 @@ const severityStyle: Record<number, string> = {
   3: "bg-red-500/20 text-red-300",
 };
 
+/** Severity jingle (ElevenLabs Sound Effects), then the spoken alert. */
+function playAlert(severity: number, voiceUrl: string | null) {
+  const jingle = new Audio(`/sounds/severity-${severity}.mp3`);
+  const speak = () => {
+    if (voiceUrl) new Audio(voiceUrl).play().catch(() => {});
+  };
+  jingle.addEventListener("ended", speak, { once: true });
+  jingle.play().catch(speak);
+}
+
 export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAlerts: AlertRow[] }) {
   const [alerts, setAlerts] = useState(initialAlerts);
   const [autoplay, setAutoplay] = useState(true);
@@ -50,7 +60,7 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
           }
           setAlerts((prev) => [{ ...row, audio_url: audioUrl }, ...prev]);
           setFreshId(row.id);
-          if (audioUrl && autoplayRef.current) new Audio(audioUrl).play().catch(() => {});
+          if (autoplayRef.current) playAlert(row.severity, audioUrl);
           // Refresh server data (on-chain counters, watch status) without losing the feed.
           router.refresh();
         },

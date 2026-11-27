@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isLanguageCode } from "@/lib/languages";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
@@ -70,6 +71,19 @@ export async function publishDemoPost() {
   const post = DEMO_POSTS[((count ?? 1) - 1) % DEMO_POSTS.length];
   await admin.from("demo_posts").insert(post);
   revalidatePath("/demo");
+}
+
+export async function setLanguage(language: string) {
+  if (!isLanguageCode(language)) return;
+  const supabase = await createSupabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+  await supabase
+    .from("profiles")
+    .upsert({ user_id: user.id, language, updated_at: new Date().toISOString() });
+  revalidatePath("/dashboard");
 }
 
 export async function signOut() {
