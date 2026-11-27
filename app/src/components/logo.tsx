@@ -1,7 +1,8 @@
 /** SolWatch mark: an eye whose iris holds a Solana-coloured gem. */
 export function LogoMark({ className = "h-8 w-auto" }: { className?: string }) {
+  // width/height keep the mark small even before the stylesheet has loaded.
   return (
-    <svg viewBox="350 60 256 166" className={className} role="img" aria-label="SolWatch">
+    <svg viewBox="350 60 256 166" width="43" height="28" className={className} role="img" aria-label="SolWatch">
       <defs>
         <linearGradient id="sw-white" x1="0" x2="1">
           <stop offset="0" stopColor="#ebe8fb" />

@@ -54,7 +54,14 @@ const body = {
       // The greeting comes from the page as a dynamic variable, in the user's language.
       firstMessage: "{{greeting}}",
       language: "en",
-      prompt: { prompt, llm: "claude-haiku-5-5" as const, temperature: 0.3, tools },
+      prompt: {
+        prompt,
+        llm: "claude-haiku-5-5" as const,
+        temperature: 0.3,
+        // One tool call at a time: parallel client tool calls stalled the voice turn.
+        enableParallelToolCalls: false,
+        tools,
+      },
     },
     tts: {
       voiceId: process.env.ELEVENLABS_VOICE_ID || "CwhRBWXzGAHq8TQ4Fs17",
