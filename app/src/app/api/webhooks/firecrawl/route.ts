@@ -7,7 +7,7 @@ export const maxDuration = 300;
 
 type MonitorPageEvent = {
   type: string;
-  data?: { monitorId?: string; url?: string; status?: string }[];
+  data?: { monitorId?: string; url?: string; status?: string; diff?: { text?: string } | null }[];
   metadata?: { watchId?: string };
 };
 
@@ -31,9 +31,9 @@ export async function POST(request: NextRequest) {
   }
 
   const event = JSON.parse(rawBody) as MonitorPageEvent;
-  const changed = event.type === "monitor.page" && event.data?.some((p) => p.status === "changed");
-  const monitorId = event.data?.[0]?.monitorId;
-  if (!changed || !monitorId) return NextResponse.json({ ok: true, ignored: true });
+  const page = event.type === "monitor.page" ? event.data?.find((p) => p.status === "changed") : undefined;
+  const monitorId = page?.monitorId;
+  if (!page || !monitorId) return NextResponse.json({ ok: true, ignored: true });
 
   const { data: watch } = await createSupabaseAdmin()
     .from("watches")
@@ -42,7 +42,9 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
   if (!watch?.active) return NextResponse.json({ ok: true, ignored: true });
 
-  // Answer Firecrawl right away; the agent run takes 20-40 seconds.
-  after(() => checkWatch(watch as Watch));
+  // Answer Firecrawl right away, then run the agent on the diff Firecrawl
+  // already computed (no second scrape). Without a diff, scrape as usual.
+  const diff = page.diff?.text?.trim() || undefined;
+  after(() => checkWatch(watch as Watch, diff));
   return NextResponse.json({ ok: true, queued: watch.id });
 }

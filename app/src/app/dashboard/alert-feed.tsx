@@ -99,7 +99,7 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
         since = row.created_at > since ? row.created_at : since;
         await addAlert(row);
       }
-    }, 10_000);
+    }, 5_000);
 
     return () => {
       window.clearInterval(poll);

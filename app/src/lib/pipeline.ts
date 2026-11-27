@@ -27,27 +27,39 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e)
  * Firecrawl scrape → Claude verdict → (ElevenLabs voice ‖ Solana proof) → Supabase row.
  * Voice and on-chain proof are best effort: the alert is saved even if one fails.
  */
-export async function checkWatch(watch: Watch): Promise<CheckResult> {
+export async function checkWatch(
+  watch: Watch,
+  /** Diff already computed by a Firecrawl Monitor (webhook): skips our own scrape. */
+  monitorDiff?: string,
+): Promise<CheckResult> {
   const db = createSupabaseAdmin();
-  const markStatus = (status: string, contentHash?: string) =>
+  /** `contentHash`: string = new snapshot, null = forget it, undefined = keep. */
+  const markStatus = (status: string, contentHash?: string | null) =>
     db
       .from("watches")
       .update({
         last_checked_at: new Date().toISOString(),
         last_status: status,
-        ...(contentHash ? { last_content_hash: contentHash } : {}),
+        ...(contentHash !== undefined ? { last_content_hash: contentHash } : {}),
       })
       .eq("id", watch.id);
 
   try {
-    const page = await scrapePage(watch.url, `watch-${watch.id}`);
-    const contentHash = toHex(sha256(page.markdown));
+    const page = monitorDiff
+      ? { markdown: "", diff: monitorDiff, changeStatus: "changed" }
+      : await scrapePage(watch.url, `watch-${watch.id}`);
+    // What the agent analysed: the full page, or the monitor's diff.
+    const analysed = monitorDiff ?? page.markdown;
+    const contentHash = toHex(sha256(analysed));
+    // After a monitor alert we have no full-page snapshot, so the next manual
+    // check starts a fresh baseline instead of re-alerting on the same change.
+    const nextSnapshot = monitorDiff ? null : contentHash;
 
-    if (!watch.last_content_hash) {
+    if (!monitorDiff && !watch.last_content_hash) {
       await markStatus("baseline", contentHash);
       return { status: "baseline" };
     }
-    if (contentHash === watch.last_content_hash || page.changeStatus === "same") {
+    if (!monitorDiff && (contentHash === watch.last_content_hash || page.changeStatus === "same")) {
       await markStatus("unchanged");
       return { status: "unchanged" };
     }
@@ -66,7 +78,7 @@ export async function checkWatch(watch: Watch): Promise<CheckResult> {
       language: isLanguageCode(code) ? LANGUAGES[code] : "English",
     });
     if (!verdict.is_significant) {
-      await markStatus("insignificant", contentHash);
+      await markStatus("insignificant", nextSnapshot);
       return { status: "insignificant" };
     }
 
@@ -81,7 +93,7 @@ export async function checkWatch(watch: Watch): Promise<CheckResult> {
       ),
       logAlertOnchain({
         urlHash,
-        contentHash: sha256(page.markdown),
+        contentHash: sha256(analysed),
         summaryHash,
         severity: verdict.severity,
         category: verdict.category,
@@ -113,7 +125,7 @@ export async function checkWatch(watch: Watch): Promise<CheckResult> {
     });
     if (error) throw new Error(`saving alert: ${error.message}`);
 
-    await markStatus("alert", contentHash);
+    await markStatus("alert", nextSnapshot);
     return { status: "alert", alertId, errors };
   } catch (e) {
     await markStatus(`error: ${errorMessage(e)}`.slice(0, 300));
