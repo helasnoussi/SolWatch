@@ -5,11 +5,20 @@ import { redirect } from "next/navigation";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
+/** Each check spends API credits, so keep the number of pages per user small. */
+const MAX_WATCHES = 5;
+
+async function hasRoomForWatch(supabase: Awaited<ReturnType<typeof createSupabaseServer>>) {
+  const { count } = await supabase.from("watches").select("*", { count: "exact", head: true });
+  return (count ?? 0) < MAX_WATCHES;
+}
+
 export async function addWatch(formData: FormData) {
   const url = String(formData.get("url") ?? "").trim();
   const label = String(formData.get("label") ?? "").trim() || new URL(url).hostname;
   if (!/^https?:\/\//i.test(url)) return;
   const supabase = await createSupabaseServer();
+  if (!(await hasRoomForWatch(supabase))) return;
   await supabase.from("watches").insert({ url, label });
   revalidatePath("/dashboard");
 }
@@ -29,6 +38,7 @@ export async function deleteWatch(id: string) {
 /** Adds a watch on our own demo blog so a judge can trigger a change end to end. */
 export async function watchDemoBlog(origin: string) {
   const supabase = await createSupabaseServer();
+  if (!(await hasRoomForWatch(supabase))) return;
   await supabase.from("watches").insert({ url: `${origin}/demo`, label: "Nebula Protocol blog (demo)" });
   revalidatePath("/dashboard");
 }

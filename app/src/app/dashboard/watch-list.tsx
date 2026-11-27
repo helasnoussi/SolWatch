@@ -14,7 +14,7 @@ export type WatchRow = {
 
 export function WatchList({ watches, demoUrl }: { watches: WatchRow[]; demoUrl: string }) {
   if (watches.length === 0) {
-    return <p className="mt-4 text-sm text-muted">No pages yet. Add a protocol blog or announcements page.</p>;
+    return <p className="mt-4 text-sm text-muted">No pages yet. Add a protocol blog or announcements page (up to 5).</p>;
   }
   return (
     <ul className="mt-4 space-y-2">

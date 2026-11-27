@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
 
@@ -7,6 +8,21 @@ export function LoginForm() {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [message, setMessage] = useState("");
+  const [guestLoading, setGuestLoading] = useState(false);
+  const router = useRouter();
+
+  async function tryAsGuest() {
+    setGuestLoading(true);
+    const { error } = await createSupabaseBrowser().auth.signInAnonymously();
+    if (error) {
+      setGuestLoading(false);
+      setState("error");
+      setMessage(error.message);
+    } else {
+      router.push("/dashboard");
+      router.refresh();
+    }
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -28,7 +44,19 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-6 space-y-3">
+    <>
+    <button
+      type="button"
+      onClick={tryAsGuest}
+      disabled={guestLoading}
+      className="mt-6 w-full rounded-lg bg-sol-green py-2 font-medium text-black hover:bg-sol-teal disabled:opacity-60"
+    >
+      {guestLoading ? "Opening…" : "Try it instantly, no email"}
+    </button>
+    <div className="mt-6 flex items-center gap-3 text-xs text-muted">
+      <span className="h-px flex-1 bg-border" /> or keep your watches with an account <span className="h-px flex-1 bg-border" />
+    </div>
+    <form onSubmit={onSubmit} className="mt-4 space-y-3">
       <input
         type="email"
         required
@@ -45,5 +73,6 @@ export function LoginForm() {
       </button>
       {state === "error" && <p className="text-sm text-red-400">{message}</p>}
     </form>
+    </>
   );
 }

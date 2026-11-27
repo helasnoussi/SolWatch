@@ -49,7 +49,7 @@ export default async function Dashboard() {
           <Logo />
         </Link>
         <div className="flex items-center gap-4 text-sm text-muted">
-          <span className="hidden sm:inline">{user?.email}</span>
+          <span className="hidden sm:inline">{user?.email || "Guest"}</span>
           <form action={signOut}>
             <button className="hover:text-foreground">Sign out</button>
           </form>
