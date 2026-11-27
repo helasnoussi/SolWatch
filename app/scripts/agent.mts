@@ -50,7 +50,13 @@ const body = {
       // English agents must use a v2 model; other languages switch to flash v2.5 via overrides.
       modelId: "eleven_flash_v2" as const,
     },
-    conversation: { maxDurationSeconds: 300 },
+    conversation: {
+      maxDurationSeconds: 300,
+      // No "interruption" event: laptop speaker echo and "oui"/"ok" backchannels
+      // kept cutting answers mid-sentence. The user speaks once the agent is done.
+      clientEvents: ["audio", "agent_response", "user_transcript", "agent_response_correction", "agent_tool_response"],
+    },
+    turn: { transcribeOnDisabledInterruptions: true },
   },
   platformSettings: {
     auth: { enableAuth: true },
