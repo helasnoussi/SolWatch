@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
 import { explorerTx } from "@/lib/solana/program";
@@ -31,6 +32,7 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
   const [autoplay, setAutoplay] = useState(true);
   const autoplayRef = useRef(true);
   const [freshId, setFreshId] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     const supabase = createSupabaseBrowser();
@@ -49,13 +51,15 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
           setAlerts((prev) => [{ ...row, audio_url: audioUrl }, ...prev]);
           setFreshId(row.id);
           if (audioUrl && autoplayRef.current) new Audio(audioUrl).play().catch(() => {});
+          // Refresh server data (on-chain counters, watch status) without losing the feed.
+          router.refresh();
         },
       )
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [userId]);
+  }, [userId, router]);
 
   return (
     <div className="mt-3">
