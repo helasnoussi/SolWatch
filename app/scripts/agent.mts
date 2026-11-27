@@ -51,7 +51,8 @@ const body = {
   name: "SolWatch voice analyst",
   conversationConfig: {
     agent: {
-      firstMessage: "Hi, I'm SolWatch. Want a quick briefing on your latest protocol alerts?",
+      // The greeting comes from the page as a dynamic variable, in the user's language.
+      firstMessage: "{{greeting}}",
       language: "en",
       prompt: { prompt, llm: "claude-haiku-5-5" as const, temperature: 0.3, tools },
     },
@@ -66,7 +67,7 @@ const body = {
     auth: { enableAuth: true },
     overrides: {
       conversationConfigOverride: {
-        agent: { firstMessage: true, language: true },
+        agent: { language: true },
         tts: { modelId: true },
       },
     },

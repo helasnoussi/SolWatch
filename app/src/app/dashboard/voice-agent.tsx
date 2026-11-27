@@ -84,9 +84,12 @@ function VoiceAgentPanel({ language }: { language: string }) {
       conversation.startSession({
         signedUrl: body.signedUrl,
         connectionType: "websocket",
-        dynamicVariables: { user_language: LANGUAGES[code] },
+        dynamicVariables: {
+          user_language: LANGUAGES[code],
+          greeting: FIRST_MESSAGES[code] ?? FIRST_MESSAGES.en,
+        },
         overrides: {
-          agent: { language: code, firstMessage: FIRST_MESSAGES[code] ?? FIRST_MESSAGES.en },
+          agent: { language: code },
           ...(code === "en" ? {} : { tts: { modelId: "eleven_flash_v2_5" } }),
         },
       });
