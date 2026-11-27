@@ -14,11 +14,22 @@ Built for the Dev3pack Global Hackathon (co-hosted by Solana).
 
 Live demo: **https://sol-watch-phi.vercel.app** · On-chain proof example: [/proof/DGH4NSii…](https://sol-watch-phi.vercel.app/proof/DGH4NSiiXdZba8KyheXNThzZWu7VzUqjiBtBxaV4TG8s)
 
+## Try it in two minutes
+
+1. Open **https://sol-watch-phi.vercel.app/login** and click **Try it instantly, no email** (guest account).
+2. Click **+ Try it with our demo protocol blog**. It watches [`/demo`](https://sol-watch-phi.vercel.app/demo), a fictional protocol blog ("Quillfern Finance", not a real project) and attaches a Firecrawl Monitor to it.
+3. Press **Check now** once (first snapshot), then **Publish a demo announcement**.
+4. Press **Run monitor now** (Firecrawl detects the change and calls our webhook) or **Check now** (direct scrape). About 30–60 seconds later the alert appears, its severity jingle plays and the voice reads it.
+5. Open **✓ Verify on-chain proof** and press **Verify against Solana**.
+6. Pick a language in **Alert language**, then press 🎙 **Ask SolWatch out loud** and ask "any critical alerts?". Headphones help.
+
+To follow real protocols, open **Suggested official Solana sources** and add Solana news, the Solana, Jupiter, Jito or Marinade governance forums, Drift, Anza or Helius in one click (up to 5 pages per user).
+
 ## How it works
 
 ```
-watched page ──► Firecrawl (scrape + change tracking)
-                    │ diff
+watched page ──► Firecrawl Monitor ──signed webhook──► /api/webhooks/firecrawl
+                    │ diff                (or "Check now" / daily cron: scrape + change tracking)
                     ▼
                  Claude (is it significant? title, spoken summary, severity, category)
                     │
@@ -32,9 +43,9 @@ watched page ──► Firecrawl (scrape + change tracking)
         Supabase (alerts table) ──Realtime──► dashboard plays the alert
 ```
 
-1. **Watch.** A user adds official protocol pages (blog, announcements, governance forum).
+1. **Watch.** A user adds official protocol pages (blog, announcements, governance forum), by URL or from a list of suggested official Solana sources.
 2. **Detect.** Each watched page gets its own **Firecrawl Monitor** (scheduled re-scrape). When the page changes, Firecrawl calls `/api/webhooks/firecrawl` (HMAC-signed `monitor.page` event) and the agent runs right away. "Check now" and a daily cron use Firecrawl scrape with change tracking as a fallback.
-3. **Judge.** Claude reads the diff, ignores cosmetic noise, and writes a short alert meant to be heard.
+3. **Judge.** Claude reads the diff, ignores cosmetic noise, and writes a short alert meant to be heard, with a conservative severity: *critical* only when funds or access are at risk or action is needed within about 24 hours, *notable* for governance votes, parameter changes and launches, *info* for the rest. Page content is treated as untrusted data: the prompt tells Claude to report instructions found in a page, never follow them.
 4. **Speak.** ElevenLabs turns the alert into audio in the user's language (12 languages), stored privately in Supabase Storage. In the dashboard each alert starts with a jingle that tells the severity by ear (three sounds generated with ElevenLabs Sound Effects, see `app/scripts/jingles.mts`).
 5. **Prove.** The agent wallet calls the SolWatch Anchor program, which stores the hashes in a new Alert PDA with the on-chain clock time.
 6. **Ask.** A voice analyst built on ElevenAgents (Claude Haiku + the same voice) answers questions such as "any critical alerts this week?". It receives only the signed-in user's alerts, read with their session under RLS, and speaks in their language. Config: `app/scripts/agent.mts`.
@@ -88,7 +99,15 @@ Generate the severity jingles once with `node --env-file=.env.local scripts/jing
 
 Create an agent wallet with `solana-keygen new -o agent.json`, fund it on devnet, and paste the file content (a JSON array) into `SOLANA_AGENT_SECRET_KEY`.
 
-Open http://localhost:3000, sign in, then click **"Try it with our demo protocol blog"**: press **Check now** once to take a snapshot, **Publish a demo announcement**, then **Check now** again to hear the alert and get its on-chain proof.
+Open http://localhost:3000 and follow "Try it in two minutes" above. Firecrawl Monitors need a public URL for their webhook, so locally use **Check now**; set `FIRECRAWL_WEBHOOK_SECRET` (Firecrawl → Settings → Advanced) on the deployed app.
+
+## Security notes
+
+- Row Level Security on every table: users only see their own watches, alerts and audio files (private bucket, signed URLs).
+- Firecrawl webhooks are verified with HMAC-SHA256 (`X-Firecrawl-Signature`) before anything runs.
+- The voice agent is private (ElevenAgents auth enabled): the app hands out a short-lived signed URL to signed-in users only.
+- Cost guards: 5 pages per user, one check per page every 15 seconds, 25 live monitors in total.
+- Only hashes are written on-chain; the agent wallet holds devnet SOL only.
 
 ## License
 
