@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { deleteWatch, publishDemoPost, toggleWatch } from "./actions";
+import { deleteWatch, publishDemoPost, runMonitorNow, toggleWatch } from "./actions";
 import { ALERT_EVENT } from "./alert-feed";
 
 export type WatchRow = {
@@ -11,6 +11,7 @@ export type WatchRow = {
   active: boolean;
   last_checked_at: string | null;
   last_status: string | null;
+  firecrawl_monitor_id: string | null;
 };
 
 export function WatchList({ watches, demoUrl }: { watches: WatchRow[]; demoUrl: string }) {
@@ -99,6 +100,23 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
           Remove
         </button>
       </div>
+      {watch.firecrawl_monitor_id && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-sol-teal">
+          <span className="h-1.5 w-1.5 rounded-full bg-sol-teal" /> Firecrawl Monitor live · changes arrive by webhook
+          <button
+            onClick={() =>
+              startTransition(async () => {
+                const r = await runMonitorNow(watch.id);
+                setResult(r.ok ? "Monitor running on Firecrawl… an alert will appear here if the page changed." : "Monitor unavailable.");
+              })
+            }
+            disabled={pending}
+            className="ml-auto text-sol-teal underline-offset-2 hover:underline disabled:opacity-60"
+          >
+            Run monitor now
+          </button>
+        </p>
+      )}
       <p className="mt-2 text-xs text-muted">
         {result ??
           (watch.last_checked_at

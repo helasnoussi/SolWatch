@@ -33,11 +33,12 @@ watched page ──► Firecrawl (scrape + change tracking)
 ```
 
 1. **Watch.** A user adds official protocol pages (blog, announcements, governance forum).
-2. **Detect.** A cron job (or the "Check now" button) scrapes each page with Firecrawl change tracking.
+2. **Detect.** Each watched page gets its own **Firecrawl Monitor** (scheduled re-scrape). When the page changes, Firecrawl calls `/api/webhooks/firecrawl` (HMAC-signed `monitor.page` event) and the agent runs right away. "Check now" and a daily cron use Firecrawl scrape with change tracking as a fallback.
 3. **Judge.** Claude reads the diff, ignores cosmetic noise, and writes a short alert meant to be heard.
 4. **Speak.** ElevenLabs turns the alert into audio in the user's language (12 languages), stored privately in Supabase Storage. In the dashboard each alert starts with a jingle that tells the severity by ear (three sounds generated with ElevenLabs Sound Effects, see `app/scripts/jingles.mts`).
 5. **Prove.** The agent wallet calls the SolWatch Anchor program, which stores the hashes in a new Alert PDA with the on-chain clock time.
-6. **Verify.** Anyone can open `/proof/<alert PDA>`: the page reads the account directly from Solana and re-hashes the alert text in the browser to show it was not altered.
+6. **Ask.** A voice analyst built on ElevenAgents (Claude Haiku + the same voice) answers questions such as "any critical alerts this week?". It receives only the signed-in user's alerts, read with their session under RLS, and speaks in their language. Config: `app/scripts/agent.mts`.
+7. **Verify.** Anyone can open `/proof/<alert PDA>`: the page reads the account directly from Solana and re-hashes the alert text in the browser to show it was not altered.
 
 ## Solana program
 
@@ -51,7 +52,7 @@ The TypeScript client in `app/src/generated/solwatch` is generated from the IDL 
 
 ## Stack
 
-Next.js 16 · Supabase (Auth, Postgres + RLS, Realtime, Storage) · Firecrawl · Claude (Anthropic API) · ElevenLabs · Anchor / Rust · @solana/kit · Codama · LiteSVM · Vercel.
+Next.js 16 · Supabase (Auth incl. anonymous guests, Postgres + RLS, Realtime, Storage) · Firecrawl · Claude (Anthropic API) · ElevenLabs (TTS, Sound Effects, ElevenAgents) · Anchor / Rust · @solana/kit · Codama · LiteSVM · Vercel.
 
 ## Run it locally
 
@@ -70,7 +71,7 @@ If you deploy your own copy, update the program ID (`anchor keys sync`), copy th
 
 ### 2. Supabase
 
-1. Create a project, open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/002_profiles.sql`](supabase/002_profiles.sql).
+1. Create a project, open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/002_profiles.sql`](supabase/002_profiles.sql) and [`supabase/003_monitors.sql`](supabase/003_monitors.sql).
 2. **Authentication → Sign In / Providers**: enable anonymous sign-ins (the "Try it instantly" button).
 3. **Authentication → URL Configuration**: set the Site URL to your app URL and add `<app URL>/auth/callback` to the redirect URLs.
 
@@ -82,6 +83,8 @@ cp .env.example .env.local   # fill in the values
 npm install
 npm run dev
 ```
+
+Generate the severity jingles once with `node --env-file=.env.local scripts/jingles.mts` (already committed in `public/sounds`), and create the voice agent with `node --env-file=.env.local scripts/agent.mts`, then put the printed `ELEVENLABS_AGENT_ID` in `.env.local`. The ElevenLabs key needs Text to Speech, Sound Effects and ElevenAgents (write) permissions.
 
 Create an agent wallet with `solana-keygen new -o agent.json`, fund it on devnet, and paste the file content (a JSON array) into `SOLANA_AGENT_SECRET_KEY`.
 

@@ -1,8 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isLanguageCode } from "@/lib/languages";
+import {
+  createWatchMonitor,
+  deleteWatchMonitor,
+  MAX_LIVE_MONITORS,
+  runWatchMonitor,
+  setWatchMonitorActive,
+} from "@/lib/monitors";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
@@ -14,25 +22,72 @@ async function hasRoomForWatch(supabase: Awaited<ReturnType<typeof createSupabas
   return (count ?? 0) < MAX_WATCHES;
 }
 
+async function appUrl() {
+  if (process.env.APP_URL) return process.env.APP_URL;
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+}
+
+/**
+ * Best effort: attach a Firecrawl Monitor so the page is re-checked on a
+ * schedule and changes arrive by webhook. The watch still works without it
+ * ("Check now" and the daily cron).
+ */
+async function attachMonitor(watch: { id: string; url: string; label: string }) {
+  try {
+    const admin = createSupabaseAdmin();
+    const { count } = await admin
+      .from("watches")
+      .select("*", { count: "exact", head: true })
+      .not("firecrawl_monitor_id", "is", null);
+    if ((count ?? 0) >= MAX_LIVE_MONITORS) return;
+    const monitorId = await createWatchMonitor(watch, await appUrl());
+    await admin.from("watches").update({ firecrawl_monitor_id: monitorId }).eq("id", watch.id);
+  } catch (e) {
+    console.error("Firecrawl monitor not created:", e);
+  }
+}
+
 export async function addWatch(formData: FormData) {
   const url = String(formData.get("url") ?? "").trim();
   const label = String(formData.get("label") ?? "").trim() || new URL(url).hostname;
   if (!/^https?:\/\//i.test(url)) return;
   const supabase = await createSupabaseServer();
   if (!(await hasRoomForWatch(supabase))) return;
-  await supabase.from("watches").insert({ url, label });
+  const { data: watch } = await supabase.from("watches").insert({ url, label }).select("id, url, label").single();
+  if (watch) await attachMonitor(watch);
   revalidatePath("/dashboard");
 }
 
 export async function toggleWatch(id: string, active: boolean) {
   const supabase = await createSupabaseServer();
-  await supabase.from("watches").update({ active }).eq("id", id);
+  const { data: watch } = await supabase
+    .from("watches")
+    .update({ active })
+    .eq("id", id)
+    .select("firecrawl_monitor_id")
+    .maybeSingle();
+  if (watch?.firecrawl_monitor_id) {
+    await setWatchMonitorActive(watch.firecrawl_monitor_id, active).catch((e) =>
+      console.error("Firecrawl monitor not updated:", e),
+    );
+  }
   revalidatePath("/dashboard");
 }
 
 export async function deleteWatch(id: string) {
   const supabase = await createSupabaseServer();
-  await supabase.from("watches").delete().eq("id", id);
+  const { data: watch } = await supabase
+    .from("watches")
+    .delete()
+    .eq("id", id)
+    .select("firecrawl_monitor_id")
+    .maybeSingle();
+  if (watch?.firecrawl_monitor_id) {
+    await deleteWatchMonitor(watch.firecrawl_monitor_id).catch((e) =>
+      console.error("Firecrawl monitor not deleted:", e),
+    );
+  }
   revalidatePath("/dashboard");
 }
 
@@ -40,7 +95,12 @@ export async function deleteWatch(id: string) {
 export async function watchDemoBlog(origin: string) {
   const supabase = await createSupabaseServer();
   if (!(await hasRoomForWatch(supabase))) return;
-  await supabase.from("watches").insert({ url: `${origin}/demo`, label: "Quillfern Finance blog (demo)" });
+  const { data: watch } = await supabase
+    .from("watches")
+    .insert({ url: `${origin}/demo`, label: "Quillfern Finance blog (demo)" })
+    .select("id, url, label")
+    .single();
+  if (watch) await attachMonitor(watch);
   revalidatePath("/dashboard");
 }
 
@@ -71,6 +131,19 @@ export async function publishDemoPost() {
   const post = DEMO_POSTS[((count ?? 1) - 1) % DEMO_POSTS.length];
   await admin.from("demo_posts").insert(post);
   revalidatePath("/demo");
+}
+
+/** Asks Firecrawl to run the page's monitor now (RLS: only the owner can read the watch). */
+export async function runMonitorNow(id: string) {
+  const supabase = await createSupabaseServer();
+  const { data: watch } = await supabase
+    .from("watches")
+    .select("firecrawl_monitor_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (!watch?.firecrawl_monitor_id) return { ok: false };
+  await runWatchMonitor(watch.firecrawl_monitor_id);
+  return { ok: true };
 }
 
 export async function setLanguage(language: string) {
