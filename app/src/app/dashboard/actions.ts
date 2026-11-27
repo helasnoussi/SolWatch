@@ -39,22 +39,22 @@ export async function deleteWatch(id: string) {
 export async function watchDemoBlog(origin: string) {
   const supabase = await createSupabaseServer();
   if (!(await hasRoomForWatch(supabase))) return;
-  await supabase.from("watches").insert({ url: `${origin}/demo`, label: "Nebula Protocol blog (demo)" });
+  await supabase.from("watches").insert({ url: `${origin}/demo`, label: "Quillfern Finance blog (demo)" });
   revalidatePath("/dashboard");
 }
 
 const DEMO_POSTS = [
   {
-    title: "Security notice: NEB lending pool paused",
-    body: "We detected abnormal withdrawals from the NEB/USDC lending pool at 14:02 UTC. Deposits and borrows on this pool are paused while we investigate. Other pools are not affected. Do not interact with contracts shared on social media; we will post a full report here.",
+    title: "Security notice: SOL/USDC lending pool paused",
+    body: "We detected abnormal withdrawals from the Quillfern SOL/USDC lending pool at 14:02 UTC. Deposits and borrows on this pool are paused while we investigate. Other pools are not affected. Do not interact with contracts shared on social media; we will post a full report here.",
   },
   {
-    title: "Governance vote NIP-12: lower borrow fees",
-    body: "Proposal NIP-12 lowers borrow fees on SOL markets from 0.30% to 0.18%. Voting opens today and closes in 72 hours. Staked NEB holders can vote from the governance page.",
+    title: "Governance vote QIP-12: lower borrow fees",
+    body: "Proposal QIP-12 lowers borrow fees on Quillfern SOL markets from 0.30% to 0.18%. Voting opens today and closes in 72 hours. Stakers can vote from the governance page.",
   },
   {
-    title: "New pool: jitoSOL / NEB liquidity incentives",
-    body: "A new jitoSOL/NEB pool goes live on Monday with 50,000 NEB in liquidity rewards over four weeks. Rewards are distributed every epoch.",
+    title: "New pool: jitoSOL / USDC liquidity incentives",
+    body: "A new jitoSOL/USDC pool goes live on Quillfern on Monday with 50,000 USDC in liquidity rewards over four weeks. Rewards are distributed every epoch.",
   },
 ];
 

@@ -15,8 +15,8 @@ export default async function DemoBlog() {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-5 py-12">
-      <p className="text-xs uppercase tracking-widest text-muted">Demo · fictional protocol</p>
-      <h1 className="mt-2 text-3xl font-semibold">Nebula Protocol announcements</h1>
+      <p className="text-xs uppercase tracking-widest text-muted">Demo · fictional protocol, not a real project</p>
+      <h1 className="mt-2 text-3xl font-semibold">Quillfern Finance announcements</h1>
       <div className="mt-10 space-y-10">
         {(posts ?? []).map((p) => (
           <article key={p.id}>

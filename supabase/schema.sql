@@ -68,6 +68,6 @@ create policy "own audio: read" on storage.objects for select
   using (bucket_id = 'alert-audio' and (storage.foldername(name))[1] = auth.uid()::text);
 
 insert into public.demo_posts (title, body) values (
-  'Nebula Protocol v2 roadmap',
-  'Nebula is a lending protocol on Solana. Today we are sharing our roadmap for the coming quarter: improved oracle coverage, a new risk dashboard, and community calls every two weeks.'
+  'Quillfern Finance v2 roadmap',
+  'Quillfern is a fictional lending protocol on Solana. Today we are sharing our roadmap for the coming quarter: improved oracle coverage, a new risk dashboard, and community calls every two weeks.'
 );
