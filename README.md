@@ -12,7 +12,7 @@ Built for the Dev3pack Global Hackathon (co-hosted by Solana).
 | Agent wallet (signs every proof) | [`B7ZDvZfrBsX4iMt7fzVYjESie2zd6VB21iG8ohTAwo8K`](https://explorer.solana.com/address/B7ZDvZfrBsX4iMt7fzVYjESie2zd6VB21iG8ohTAwo8K?cluster=devnet) |
 | Agent registry PDA | [`8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7`](https://explorer.solana.com/address/8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7?cluster=devnet) |
 
-Live demo: _coming soon_
+Live demo: **https://sol-watch-phi.vercel.app** · On-chain proof example: [/proof/DGH4NSii…](https://sol-watch-phi.vercel.app/proof/DGH4NSiiXdZba8KyheXNThzZWu7VzUqjiBtBxaV4TG8s)
 
 ## How it works
 
