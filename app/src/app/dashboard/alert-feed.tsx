@@ -27,6 +27,8 @@ const severityStyle: Record<number, string> = {
   3: "bg-red-500/20 text-red-300",
 };
 
+export const ALERT_EVENT = "solwatch:alert";
+
 /** Severity jingle (ElevenLabs Sound Effects), then the spoken alert. */
 function playAlert(severity: number, voiceUrl: string | null) {
   const jingle = new Audio(`/sounds/severity-${severity}.mp3`);
@@ -44,29 +46,47 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
   const [freshId, setFreshId] = useState<string | null>(null);
   const router = useRouter();
 
+  // Alert ids already in the feed, so realtime and "Check now" never add or play one twice.
+  const seenRef = useRef(new Set(initialAlerts.map((a) => a.id)));
+
   useEffect(() => {
     const supabase = createSupabaseBrowser();
+
+    async function addAlert(row: AlertRow) {
+      if (seenRef.current.has(row.id)) return;
+      seenRef.current.add(row.id);
+      let audioUrl: string | null = null;
+      if (row.audio_path) {
+        const { data } = await supabase.storage.from("alert-audio").createSignedUrl(row.audio_path, 3600);
+        audioUrl = data?.signedUrl ?? null;
+      }
+      setAlerts((prev) => [{ ...row, audio_url: audioUrl }, ...prev]);
+      setFreshId(row.id);
+      if (autoplayRef.current) playAlert(row.severity, audioUrl);
+      // Refresh server data (on-chain counters, watch status) without losing the feed.
+      router.refresh();
+    }
+
     const channel = supabase
       .channel(`alerts-${userId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "alerts", filter: `user_id=eq.${userId}` },
-        async (payload) => {
-          const row = payload.new as AlertRow;
-          let audioUrl: string | null = null;
-          if (row.audio_path) {
-            const { data } = await supabase.storage.from("alert-audio").createSignedUrl(row.audio_path, 3600);
-            audioUrl = data?.signedUrl ?? null;
-          }
-          setAlerts((prev) => [{ ...row, audio_url: audioUrl }, ...prev]);
-          setFreshId(row.id);
-          if (autoplayRef.current) playAlert(row.severity, audioUrl);
-          // Refresh server data (on-chain counters, watch status) without losing the feed.
-          router.refresh();
-        },
+        (payload) => void addAlert(payload.new as AlertRow),
       )
       .subscribe();
+
+    // Fallback when the realtime socket dropped: "Check now" announces the new alert id.
+    async function onCheckedAlert(event: Event) {
+      const id = (event as CustomEvent<string>).detail;
+      if (seenRef.current.has(id)) return;
+      const { data } = await supabase.from("alerts").select("*").eq("id", id).maybeSingle();
+      if (data) await addAlert(data as AlertRow);
+    }
+    window.addEventListener(ALERT_EVENT, onCheckedAlert);
+
     return () => {
+      window.removeEventListener(ALERT_EVENT, onCheckedAlert);
       supabase.removeChannel(channel);
     };
   }, [userId, router]);

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { deleteWatch, publishDemoPost, toggleWatch } from "./actions";
+import { ALERT_EVENT } from "./alert-feed";
 
 export type WatchRow = {
   id: string;
@@ -36,6 +37,7 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
     try {
       const res = await fetch(`/api/watches/${watch.id}/check`, { method: "POST" });
       const body = await res.json();
+      if (body.status === "alert") window.dispatchEvent(new CustomEvent(ALERT_EVENT, { detail: body.alertId }));
       setResult(
         body.status === "alert"
           ? "New alert!"
