@@ -7,6 +7,7 @@ import { createSupabaseServer } from "@/lib/supabase/server";
 import { addWatch, signOut, watchDemoBlog } from "./actions";
 import { AlertFeed, type AlertRow } from "./alert-feed";
 import { LanguageSelect } from "./language-select";
+import { SuggestedSources } from "./suggested-sources";
 import { VoiceAgent } from "./voice-agent";
 import { WatchList, type WatchRow } from "./watch-list";
 
@@ -103,6 +104,10 @@ export default async function Dashboard() {
               </button>
             </form>
           )}
+          <SuggestedSources
+            watchedUrls={(watches ?? []).map((w) => w.url)}
+            full={(watches ?? []).length >= 5}
+          />
           <WatchList watches={(watches ?? []) as WatchRow[]} demoUrl={`${origin}/demo`} />
         </section>
 

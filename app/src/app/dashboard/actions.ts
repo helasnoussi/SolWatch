@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isLanguageCode } from "@/lib/languages";
+import { SUGGESTED_SOURCES } from "@/lib/suggested-sources";
 import {
   createWatchMonitor,
   deleteWatchMonitor,
@@ -55,6 +56,21 @@ export async function addWatch(formData: FormData) {
   const supabase = await createSupabaseServer();
   if (!(await hasRoomForWatch(supabase))) return;
   const { data: watch } = await supabase.from("watches").insert({ url, label }).select("id, url, label").single();
+  if (watch) await attachMonitor(watch);
+  revalidatePath("/dashboard");
+}
+
+/** One-click watch for a page from the curated list (only URLs from that list). */
+export async function addSuggestedWatch(url: string) {
+  const source = SUGGESTED_SOURCES.find((s) => s.url === url);
+  if (!source) return;
+  const supabase = await createSupabaseServer();
+  if (!(await hasRoomForWatch(supabase))) return;
+  const { data: watch } = await supabase
+    .from("watches")
+    .insert({ url: source.url, label: source.label })
+    .select("id, url, label")
+    .single();
   if (watch) await attachMonitor(watch);
   revalidatePath("/dashboard");
 }
