@@ -75,7 +75,10 @@ function VoiceAgentPanel({ language }: { language: string }) {
     setError(null);
     setLastLine(null);
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Ask for the mic up front, then release it: the SDK opens its own stream
+      // with echo cancellation, and a second open stream can defeat it.
+      const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+      probe.getTracks().forEach((track) => track.stop());
       const res = await fetch("/api/agent/token");
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? res.statusText);

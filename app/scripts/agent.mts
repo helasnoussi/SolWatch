@@ -32,6 +32,8 @@ const body = {
     agent: {
       // The greeting comes from the page as a dynamic variable, in the user's language.
       firstMessage: "{{greeting}}",
+      // Speaker echo was cutting the greeting short.
+      disableFirstMessageInterruptions: true,
       language: "en",
       prompt: {
         prompt,
