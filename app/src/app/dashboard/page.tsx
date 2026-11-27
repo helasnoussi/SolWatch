@@ -7,6 +7,7 @@ import { createSupabaseServer } from "@/lib/supabase/server";
 import { addWatch, signOut, watchDemoBlog } from "./actions";
 import { AlertFeed, type AlertRow } from "./alert-feed";
 import { LanguageSelect } from "./language-select";
+import { VoiceAgent } from "./voice-agent";
 import { WatchList, type WatchRow } from "./watch-list";
 
 async function loadStats() {
@@ -109,6 +110,9 @@ export default async function Dashboard() {
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Alerts</h2>
             <LanguageSelect value={profile?.language ?? "en"} />
+          </div>
+          <div className="mt-3">
+            <VoiceAgent language={profile?.language ?? "en"} />
           </div>
           <AlertFeed userId={user!.id} initialAlerts={initialAlerts} />
         </section>

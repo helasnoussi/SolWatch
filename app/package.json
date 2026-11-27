@@ -13,6 +13,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@elevenlabs/elevenlabs-js": "^2.80.0",
+    "@elevenlabs/react": "^1.24.0",
     "@mendable/firecrawl-js": "^4.54.0",
     "@solana/kit": "^8.6.0",
     "@solana/kit-plugin-rpc": "^0.23.0",
