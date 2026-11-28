@@ -32,8 +32,8 @@ const body = {
     agent: {
       // The greeting comes from the page as a dynamic variable, in the user's language.
       firstMessage: "{{greeting}}",
-      // Speaker echo was cutting the greeting short.
-      disableFirstMessageInterruptions: true,
+      // Must stay false: since 2026-11-28 ElevenAgents never answers when it is true.
+      disableFirstMessageInterruptions: false,
       language: "en",
       prompt: {
         prompt,
@@ -52,9 +52,9 @@ const body = {
     },
     conversation: {
       maxDurationSeconds: 300,
-      // No "interruption" event: laptop speaker echo and "oui"/"ok" backchannels
-      // kept cutting answers mid-sentence. The user speaks once the agent is done.
-      clientEvents: ["audio", "agent_response", "user_transcript", "agent_response_correction", "agent_tool_response"],
+      // "interruption" is required: without it ElevenAgents stopped answering (2026-11-28).
+      // Speaker echo can cut answers short, so the dashboard suggests headphones.
+      clientEvents: ["audio", "interruption", "agent_response", "user_transcript", "agent_response_correction", "agent_tool_response"],
     },
     turn: { transcribeOnDisabledInterruptions: true },
   },

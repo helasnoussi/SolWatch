@@ -124,7 +124,7 @@ function VoiceAgentPanel({ language }: { language: string }) {
                 : "Listening… try “Any critical alerts this week?”"
               : status === "connecting"
                 ? "Connecting…"
-                : "Voice analyst powered by ElevenAgents. It reads only your alerts."}
+                : "Voice analyst powered by ElevenAgents. It reads only your alerts. Headphones recommended."}
           </div>
         </div>
       </div>
