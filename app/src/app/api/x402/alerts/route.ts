@@ -3,7 +3,7 @@ import { HTTPFacilitatorClient } from "@x402/core/server";
 import { withX402, x402ResourceServer } from "@x402/next";
 import { ExactSvmScheme } from "@x402/svm/exact/server";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
-import { SUGGESTED_SOURCES } from "@/lib/suggested-sources";
+import { buildFeed, parseLimit, type FeedRow } from "@/lib/x402-feed";
 
 export const dynamic = "force-dynamic";
 
@@ -18,19 +18,9 @@ const server = new x402ResourceServer(
   new HTTPFacilitatorClient({ url: process.env.X402_FACILITATOR_URL ?? "https://x402.org/facilitator" }),
 ).register(SOLANA_DEVNET, new ExactSvmScheme());
 
-const PUBLIC_SOURCES = new Set<string>(SUGGESTED_SOURCES.map((s) => s.url));
-
-/**
- * Only alerts about public sources are sold: the official pages SolWatch suggests
- * and its own demo page. A user's other watched pages never leave their dashboard.
- */
-function isPublicSource(url: string, origin: string) {
-  return PUBLIC_SOURCES.has(url) || url === `${origin}/demo`;
-}
-
 async function handler(request: NextRequest): Promise<NextResponse<unknown>> {
   const origin = request.nextUrl.origin;
-  const limit = Math.min(Math.max(Number(request.nextUrl.searchParams.get("limit")) || 10, 1), 50);
+  const limit = parseLimit(request.nextUrl.searchParams.get("limit"));
 
   const { data, error } = await createSupabaseAdmin()
     .from("alerts")
@@ -43,30 +33,11 @@ async function handler(request: NextRequest): Promise<NextResponse<unknown>> {
 
   if (error) return NextResponse.json({ error: "Feed unavailable" }, { status: 503 });
 
-  // Several users can watch the same page; serve each verified change once.
-  const seen = new Set<string>();
-  const alerts = [];
-  for (const row of data ?? []) {
-    const source = (row.watches as unknown as { url: string }).url;
-    if (!isPublicSource(source, origin) || seen.has(row.content_hash)) continue;
-    seen.add(row.content_hash);
-    alerts.push({
-      title: row.title,
-      summary: row.summary,
-      severity: row.severity,
-      category: row.category,
-      source,
-      detected_at: row.created_at,
-      hashes: { url: row.url_hash, content: row.content_hash, summary: row.summary_hash },
-      onchain: {
-        cluster: "devnet",
-        alert_pda: row.alert_pda,
-        tx_signature: row.tx_signature,
-        verify_url: `${origin}/proof/${row.alert_pda}`,
-      },
-    });
-    if (alerts.length >= limit) break;
-  }
+  const rows: FeedRow[] = (data ?? []).map((row) => ({
+    ...row,
+    source: (row.watches as unknown as { url: string }).url,
+  }));
+  const alerts = buildFeed(rows, origin, limit);
 
   return NextResponse.json({ alerts, price_per_call: PRICE, network: SOLANA_DEVNET });
 }

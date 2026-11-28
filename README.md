@@ -1,5 +1,7 @@
 # SolWatch
 
+[![CI](https://github.com/helasnoussi/SolWatch/actions/workflows/ci.yml/badge.svg)](https://github.com/helasnoussi/SolWatch/actions/workflows/ci.yml)
+
 **AI agent tracking Solana protocol announcements, delivering curated voice alerts with verifiable on-chain proof.**
 
 Built for the Dev3pack Global Hackathon (co-hosted by Solana).
@@ -110,7 +112,16 @@ Create an agent wallet with `solana-keygen new -o agent.json`, fund it on devnet
 
 The x402 feed works without extra setup: payments go to the agent wallet by default (`X402_PAY_TO` overrides it) through the public facilitator at x402.org (`X402_FACILITATOR_URL`). The receiving wallet needs a devnet USDC token account: `spl-token create-account 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU --owner <wallet> -u devnet`.
 
-Open http://localhost:3000 and follow "Try it in two minutes" above. Firecrawl Monitors need a public URL for their webhook, so locally use **Check now**; set `FIRECRAWL_WEBHOOK_SECRET` (Firecrawl → Settings → Advanced) on the deployed app.
+Open http://localhost:3000 and follow "Try it in two minutes" above.
+
+### 4. Tests
+
+```bash
+cd app && npm test        # Vitest: proof hashing and PDAs checked against real devnet accounts, x402 feed filtering, webhook signatures, Claude verdict schema
+cd program && cargo build-sbf && cargo test   # LiteSVM tests of the Anchor program
+```
+
+GitHub Actions runs lint, typecheck and both test suites on every push (`.github/workflows/ci.yml`). Firecrawl Monitors need a public URL for their webhook, so locally use **Check now**; set `FIRECRAWL_WEBHOOK_SECRET` (Firecrawl → Settings → Advanced) on the deployed app.
 
 ## Security notes
 

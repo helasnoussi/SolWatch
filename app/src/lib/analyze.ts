@@ -6,7 +6,7 @@ import { CATEGORIES } from "./categories";
 
 let client: Anthropic | undefined;
 
-const Verdict = z.object({
+export const VerdictSchema = z.object({
   is_significant: z
     .boolean()
     .describe("True only if a Solana user or investor would want to be told about this change."),
@@ -18,7 +18,7 @@ const Verdict = z.object({
   category: z.enum(CATEGORIES),
 });
 
-export type Verdict = z.infer<typeof Verdict>;
+export type Verdict = z.infer<typeof VerdictSchema>;
 
 const SYSTEM = `You are SolWatch, an analyst who monitors official pages of Solana protocols (blogs, announcements, governance forums, docs).
 You receive the change detected on a page since the last check. Decide whether it matters to people who use or invest in the protocol, then write an alert.
@@ -55,7 +55,7 @@ export async function analyzeChange(input: {
     max_tokens: 4000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    output_config: { effort: "low", format: betaZodOutputFormat(Verdict) },
+    output_config: { effort: "low", format: betaZodOutputFormat(VerdictSchema) },
     system: SYSTEM.replace("{LANGUAGE}", language),
     messages: [
       {

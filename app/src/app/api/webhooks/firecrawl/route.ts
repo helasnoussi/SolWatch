@@ -1,7 +1,7 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { checkWatch, type Watch } from "@/lib/pipeline";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
+import { isSignedByFirecrawl } from "@/lib/webhook-signature";
 
 export const maxDuration = 300;
 
@@ -11,22 +11,13 @@ type MonitorPageEvent = {
   metadata?: { watchId?: string };
 };
 
-/** Firecrawl signs each webhook with HMAC-SHA256 of the raw body: `X-Firecrawl-Signature: sha256=<hex>`. */
-function isSignedByFirecrawl(rawBody: string, header: string | null) {
-  const secret = process.env.FIRECRAWL_WEBHOOK_SECRET;
-  if (!secret || !header?.startsWith("sha256=")) return false;
-  const received = Buffer.from(header.slice("sha256=".length), "hex");
-  const expected = createHmac("sha256", secret).update(rawBody).digest();
-  return received.length === expected.length && timingSafeEqual(received, expected);
-}
-
 /**
  * Firecrawl Monitor webhook. When a watched page changed, run the SolWatch
  * agent on it (Claude verdict, voice, on-chain proof) after acknowledging.
  */
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
-  if (!isSignedByFirecrawl(rawBody, request.headers.get("x-firecrawl-signature"))) {
+  if (!isSignedByFirecrawl(rawBody, request.headers.get("x-firecrawl-signature"), process.env.FIRECRAWL_WEBHOOK_SECRET)) {
     return NextResponse.json({ error: "invalid signature" }, { status: 401 });
   }
 

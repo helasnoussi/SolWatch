@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { VerdictSchema } from "@/lib/analyze";
+
+const valid = {
+  is_significant: true,
+  title: "Quillfern pauses its SOL/USDC pool",
+  summary: "Deposits and borrows are paused while the team investigates.",
+  severity: 3,
+  category: "security",
+};
+
+describe("Claude verdict schema", () => {
+  it("accepts a well-formed alert", () => {
+    expect(VerdictSchema.parse(valid)).toEqual(valid);
+  });
+
+  it("only allows the three severities the program stores", () => {
+    for (const severity of [0, 4, 2.5]) {
+      expect(VerdictSchema.safeParse({ ...valid, severity }).success).toBe(false);
+    }
+  });
+
+  it("only allows categories the program knows", () => {
+    expect(VerdictSchema.safeParse({ ...valid, category: "memecoin" }).success).toBe(false);
+  });
+
+  it("requires every field", () => {
+    const missing: Partial<typeof valid> = { ...valid };
+    delete missing.summary;
+    expect(VerdictSchema.safeParse(missing).success).toBe(false);
+  });
+});
