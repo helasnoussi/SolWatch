@@ -12,7 +12,7 @@ Built for the Dev3pack Global Hackathon (co-hosted by Solana).
 | Agent wallet (signs every proof) | [`B7ZDvZfrBsX4iMt7fzVYjESie2zd6VB21iG8ohTAwo8K`](https://explorer.solana.com/address/B7ZDvZfrBsX4iMt7fzVYjESie2zd6VB21iG8ohTAwo8K?cluster=devnet) |
 | Agent registry PDA | [`8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7`](https://explorer.solana.com/address/8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7?cluster=devnet) |
 
-Live demo: **https://sol-watch-phi.vercel.app** · On-chain proof example: [/proof/DGH4NSii…](https://sol-watch-phi.vercel.app/proof/DGH4NSiiXdZba8KyheXNThzZWu7VzUqjiBtBxaV4TG8s)
+Live demo: **https://sol-watch-phi.vercel.app** · On-chain proof example: [/proof/DGH4NSii…](https://sol-watch-phi.vercel.app/proof/DGH4NSiiXdZba8KyheXNThzZWu7VzUqjiBtBxaV4TG8s) · x402 payment example: [tx 4fzVKm…](https://explorer.solana.com/tx/4fzVKm4coPa8AwTMhB4jQ6ixirg18uFY85VRcai31QBT8U2aQXWtkEcsktAgDeo5DkSzAKGCbkAPbFADM4Xe38q5?cluster=devnet)
 
 ## Try it in two minutes
 
@@ -22,6 +22,7 @@ Live demo: **https://sol-watch-phi.vercel.app** · On-chain proof example: [/pro
 4. Press **Run monitor now** (Firecrawl detects the change and calls our webhook) or **Check now** (direct scrape). About 30–60 seconds later the alert appears, its severity jingle plays and the voice reads it.
 5. Open **✓ Verify on-chain proof** and press **Verify against Solana**.
 6. Pick a language in **Alert language**, then press 🎙 **Ask SolWatch out loud** and ask "any critical alerts?". Headphones help.
+7. Run `curl -i https://sol-watch-phi.vercel.app/api/x402/alerts` to see the `402 Payment Required` terms other AI agents pay to read the verified feed (see [x402](#pay-per-call-feed-for-ai-agents-x402)).
 
 To follow real protocols, open **Suggested official Solana sources** and add Solana news, the Solana, Jupiter, Jito or Marinade governance forums, Drift, Anza or Helius in one click (up to 5 pages per user).
 
