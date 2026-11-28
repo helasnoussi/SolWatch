@@ -111,7 +111,8 @@ export default async function Dashboard() {
           <WatchList watches={(watches ?? []) as WatchRow[]} demoUrl={`${origin}/demo`} />
         </section>
 
-        <section>
+        {/* On phones, alerts come first once the user watches a page; desktop keeps two columns. */}
+        <section className={(watches ?? []).length > 0 ? "order-first lg:order-none" : undefined}>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Alerts</h2>
             <LanguageSelect value={profile?.language ?? "en"} />
