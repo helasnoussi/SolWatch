@@ -21,7 +21,7 @@ Live demo: **https://sol-watch-phi.vercel.app** · On-chain proof example: [/pro
 3. Press **Check now** once (first snapshot), then **Publish a demo announcement**.
 4. Press **Run monitor now** (Firecrawl detects the change and calls our webhook) or **Check now** (direct scrape). About 30–60 seconds later the alert appears, its severity jingle plays and the voice reads it.
 5. Open **✓ Verify on-chain proof** and press **Verify against Solana**.
-6. Pick a language in **Alert language**, then press 🎙 **Ask SolWatch out loud** and ask "any critical alerts?". Headphones help. In a noisy room, press **✓ Done talking** after your question (or type it): voices around you can keep the agent waiting for the end of your sentence.
+6. Pick a language in **Alert language**, then press 🎙 **Ask SolWatch out loud** and ask "any critical alerts?". Headphones help. In a noisy room, press **✓ Done talking** after your question (or type it): voices around you can keep the agent waiting for the end of your sentence. Say "stop" or "bye" to end the call.
 7. Run `curl -i https://sol-watch-phi.vercel.app/api/x402/alerts` to see the `402 Payment Required` terms other AI agents pay to read the verified feed (see [x402](#pay-per-call-feed-for-ai-agents-x402)).
 
 To follow real protocols, open **Suggested official Solana sources** and add Solana news, the Solana, Jupiter, Jito or Marinade governance forums, Drift, Anza or Helius in one click (up to 5 pages per user).
@@ -37,7 +37,7 @@ To follow real protocols, open **Suggested official Solana sources** and add Sol
 3. **Judge.** Claude reads the diff, ignores cosmetic noise, and writes a short alert meant to be heard, with a conservative severity: *critical* only when funds or access are at risk or action is needed within about 24 hours, *notable* for governance votes, parameter changes and launches, *info* for the rest. Page content is treated as untrusted data: the prompt tells Claude to report instructions found in a page, never follow them.
 4. **Speak.** ElevenLabs turns the alert into audio in the user's language (12 languages), stored privately in Supabase Storage. In the dashboard each alert starts with a jingle that tells the severity by ear (three sounds generated with ElevenLabs Sound Effects, see `app/scripts/jingles.mts`).
 5. **Prove.** The agent wallet calls the SolWatch Anchor program, which stores the hashes in a new Alert PDA with the on-chain clock time.
-6. **Ask.** A voice analyst built on ElevenAgents (Claude Haiku + the same voice) answers questions such as "any critical alerts this week?". It receives only the signed-in user's alerts, read with their session under RLS, and speaks in their language. Config: `app/scripts/agent.mts`.
+6. **Ask.** A voice analyst built on ElevenAgents (Claude Haiku + the same voice) answers questions such as "any critical alerts this week?". It receives only the signed-in user's alerts, read with their session under RLS, and speaks in their language. It hangs up by itself when the user says stop or goodbye, or after 20 seconds of silence. Config: `app/scripts/agent.mts`.
 7. **Verify.** Anyone can open `/proof/<alert PDA>`: the page reads the account directly from Solana and re-hashes the alert text in the browser to show it was not altered.
 8. **Sell to other agents.** Other AI agents can buy the verified alert feed per call with [x402](https://www.x402.org) payments in USDC on Solana (see below).
 
@@ -107,6 +107,8 @@ npm run dev
 Generate the severity jingles once with `node --env-file=.env.local scripts/jingles.mts` (already committed in `public/sounds`), and create the voice agent with `node --env-file=.env.local scripts/agent.mts`, then put the printed `ELEVENLABS_AGENT_ID` in `.env.local`. The ElevenLabs key needs Text to Speech, Sound Effects and ElevenAgents (write) permissions.
 
 Create an agent wallet with `solana-keygen new -o agent.json`, fund it on devnet, and paste the file content (a JSON array) into `SOLANA_AGENT_SECRET_KEY`.
+
+The x402 feed works without extra setup: payments go to the agent wallet by default (`X402_PAY_TO` overrides it) through the public facilitator at x402.org (`X402_FACILITATOR_URL`). The receiving wallet needs a devnet USDC token account: `spl-token create-account 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU --owner <wallet> -u devnet`.
 
 Open http://localhost:3000 and follow "Try it in two minutes" above. Firecrawl Monitors need a public URL for their webhook, so locally use **Check now**; set `FIRECRAWL_WEBHOOK_SECRET` (Firecrawl → Settings → Advanced) on the deployed app.
 
