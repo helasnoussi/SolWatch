@@ -43,6 +43,15 @@ const body = {
         // which kept voice turns fast and avoided stalls after client tool calls.
         tools: [],
         toolIds: [],
+        // Lets the agent hang up when the user says stop or goodbye.
+        builtInTools: {
+          endCall: {
+            name: "end_call",
+            description:
+              "End the conversation when the user says stop, goodbye, that they are done, or asks you to be quiet. Say a short goodbye first.",
+            params: { systemToolType: "end_call" as const },
+          },
+        },
       },
     },
     tts: {
@@ -56,7 +65,8 @@ const body = {
       // Speaker echo can cut answers short, so the dashboard suggests headphones.
       clientEvents: ["audio", "interruption", "agent_response", "user_transcript", "agent_response_correction", "agent_tool_response"],
     },
-    turn: { transcribeOnDisabledInterruptions: true },
+    // Hang up after 20 s of silence instead of asking "are you still there?" forever.
+    turn: { transcribeOnDisabledInterruptions: true, silenceEndCallTimeout: 20 },
   },
   platformSettings: {
     auth: { enableAuth: true },
