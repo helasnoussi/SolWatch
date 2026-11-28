@@ -140,7 +140,14 @@ function VoiceAgentPanel({ language }: { language: string }) {
         },
       });
     } catch (e) {
-      setError((e as Error).message);
+      const name = (e as Error).name;
+      setError(
+        name === "NotAllowedError"
+          ? "Microphone blocked. Allow it for this site in your browser settings (lock icon next to the address), then try again."
+          : name === "NotFoundError"
+            ? "No microphone found on this device."
+            : (e as Error).message,
+      );
     }
   }
 
