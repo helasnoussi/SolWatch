@@ -1,7 +1,7 @@
 "use client";
 
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
 import { LANGUAGES, isLanguageCode } from "@/lib/languages";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
@@ -64,12 +64,53 @@ export function VoiceAgent({ language }: { language: string }) {
 function VoiceAgentPanel({ language }: { language: string }) {
   const [error, setError] = useState<string | null>(null);
   const [lastLine, setLastLine] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [typed, setTyped] = useState("");
+  const answerStarted = useRef(false);
+  const safety = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // In a noisy room the agent never hears the end of the question, so the user
+  // can say they are done (or type): the mic is muted until the answer ends.
+  function resumeListening() {
+    clearTimeout(safety.current);
+    answerStarted.current = false;
+    setWaiting(false);
+    conversation.setMuted(false);
+  }
+
   const conversation = useConversation({
     onError: (message) => setError(String(message)),
     onMessage: ({ message, source }) => setLastLine(`${source === "user" ? "You" : "SolWatch"}: ${message}`),
+    onModeChange: ({ mode }) => {
+      if (mode === "speaking") answerStarted.current = true;
+      else if (answerStarted.current) resumeListening();
+    },
+    onDisconnect: () => {
+      clearTimeout(safety.current);
+      answerStarted.current = false;
+      setWaiting(false);
+    },
   });
   const { status, isSpeaking } = conversation;
   const active = status === "connected" || status === "connecting";
+
+  function waitForAnswer() {
+    conversation.setMuted(true);
+    answerStarted.current = false;
+    setWaiting(true);
+    clearTimeout(safety.current);
+    safety.current = setTimeout(resumeListening, 20_000);
+  }
+
+  function sendTyped(e: React.FormEvent) {
+    e.preventDefault();
+    const text = typed.trim();
+    if (!text) return;
+    waitForAnswer();
+    conversation.sendUserMessage(text);
+    setLastLine(`You: ${text}`);
+    setTyped("");
+  }
 
   async function start() {
     setError(null);
@@ -121,13 +162,41 @@ function VoiceAgentPanel({ language }: { language: string }) {
             {status === "connected"
               ? isSpeaking
                 ? "Speaking…"
-                : "Listening… try “Any critical alerts this week?”"
+                : waiting
+                  ? "Thinking…"
+                  : "Listening… try “Any critical alerts this week?”"
               : status === "connecting"
                 ? "Connecting…"
                 : "Voice analyst powered by ElevenAgents. It reads only your alerts. Headphones recommended."}
           </div>
         </div>
       </div>
+      {status === "connected" && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            onClick={waitForAnswer}
+            disabled={waiting || isSpeaking}
+            className="rounded-full border border-border px-3 py-1.5 text-xs hover:border-sol-green disabled:opacity-40"
+          >
+            ✓ Done talking
+          </button>
+          <form onSubmit={sendTyped} className="flex min-w-0 flex-1 gap-2">
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder="Noisy room? Type your question"
+              className="min-w-0 flex-1 rounded-full border border-border bg-transparent px-3 py-1.5 text-xs outline-none focus:border-sol-purple"
+            />
+            <button
+              type="submit"
+              disabled={!typed.trim() || waiting}
+              className="rounded-full bg-sol-purple px-3 py-1.5 text-xs text-white disabled:opacity-40"
+            >
+              Ask
+            </button>
+          </form>
+        </div>
+      )}
       {lastLine && <p className="mt-3 line-clamp-3 text-sm text-muted">{lastLine}</p>}
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
     </div>

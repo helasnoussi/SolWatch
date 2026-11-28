@@ -21,7 +21,7 @@ Live demo: **https://sol-watch-phi.vercel.app** · On-chain proof example: [/pro
 3. Press **Check now** once (first snapshot), then **Publish a demo announcement**.
 4. Press **Run monitor now** (Firecrawl detects the change and calls our webhook) or **Check now** (direct scrape). About 30–60 seconds later the alert appears, its severity jingle plays and the voice reads it.
 5. Open **✓ Verify on-chain proof** and press **Verify against Solana**.
-6. Pick a language in **Alert language**, then press 🎙 **Ask SolWatch out loud** and ask "any critical alerts?". Headphones help.
+6. Pick a language in **Alert language**, then press 🎙 **Ask SolWatch out loud** and ask "any critical alerts?". Headphones help. In a noisy room, press **✓ Done talking** after your question (or type it): voices around you can keep the agent waiting for the end of your sentence.
 7. Run `curl -i https://sol-watch-phi.vercel.app/api/x402/alerts` to see the `402 Payment Required` terms other AI agents pay to read the verified feed (see [x402](#pay-per-call-feed-for-ai-agents-x402)).
 
 To follow real protocols, open **Suggested official Solana sources** and add Solana news, the Solana, Jupiter, Jito or Marinade governance forums, Drift, Anza or Helius in one click (up to 5 pages per user).
