@@ -4,3 +4,4 @@ node_modules
 !.env.example
 *.keypair.json
 id.json
+payer.json

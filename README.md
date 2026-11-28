@@ -50,6 +50,26 @@ watched page ──► Firecrawl Monitor ──signed webhook──► /api/webh
 5. **Prove.** The agent wallet calls the SolWatch Anchor program, which stores the hashes in a new Alert PDA with the on-chain clock time.
 6. **Ask.** A voice analyst built on ElevenAgents (Claude Haiku + the same voice) answers questions such as "any critical alerts this week?". It receives only the signed-in user's alerts, read with their session under RLS, and speaks in their language. Config: `app/scripts/agent.mts`.
 7. **Verify.** Anyone can open `/proof/<alert PDA>`: the page reads the account directly from Solana and re-hashes the alert text in the browser to show it was not altered.
+8. **Sell to other agents.** Other AI agents can buy the verified alert feed per call with [x402](https://www.x402.org) payments in USDC on Solana (see below).
+
+## Pay-per-call feed for AI agents (x402)
+
+`GET /api/x402/alerts` serves the latest verified alerts as JSON: title, summary, severity, category, source, the three hashes and the on-chain proof (Alert PDA, transaction, verify link). No account and no API key: each call costs **0.001 USDC on Solana devnet**, paid with the x402 protocol.
+
+1. The agent calls the endpoint and gets `402 Payment Required`, with the price, the USDC mint and the address to pay in the `PAYMENT-REQUIRED` header.
+2. It signs a USDC `TransferChecked` transaction and retries with it in the `PAYMENT-SIGNATURE` header.
+3. SolWatch checks the payment through the public x402 facilitator (which also pays the network fee), serves the feed, and the payment is settled on-chain only if the response succeeded. The receipt, with the transaction signature, comes back in `PAYMENT-RESPONSE`.
+
+```bash
+curl -i https://sol-watch-phi.vercel.app/api/x402/alerts          # → 402 with the payment terms
+
+# A paying agent (needs devnet USDC from https://faucet.circle.com, no SOL needed)
+cd app
+solana-keygen new -o payer.json
+X402_PAYER_KEYPAIR=payer.json node scripts/paying-agent.mts
+```
+
+Only alerts about public sources are sold (the suggested official Solana pages and the demo blog), each change once. Pages a user added by hand never leave their dashboard. Built with `@x402/next`, `@x402/svm` and `@x402/fetch`; payments go to the agent wallet.
 
 ## Solana program
 
@@ -63,7 +83,7 @@ The TypeScript client in `app/src/generated/solwatch` is generated from the IDL 
 
 ## Stack
 
-Next.js 16 · Supabase (Auth incl. anonymous guests, Postgres + RLS, Realtime, Storage) · Firecrawl · Claude (Anthropic API) · ElevenLabs (TTS, Sound Effects, ElevenAgents) · Anchor / Rust · @solana/kit · Codama · LiteSVM · Vercel.
+Next.js 16 · Supabase (Auth incl. anonymous guests, Postgres + RLS, Realtime, Storage) · Firecrawl · Claude (Anthropic API) · ElevenLabs (TTS, Sound Effects, ElevenAgents) · Anchor / Rust · @solana/kit · Codama · x402 (USDC payments) · LiteSVM · Vercel.
 
 ## Run it locally
 
@@ -107,7 +127,8 @@ Open http://localhost:3000 and follow "Try it in two minutes" above. Firecrawl M
 - Firecrawl webhooks are verified with HMAC-SHA256 (`X-Firecrawl-Signature`) before anything runs.
 - The voice agent is private (ElevenAgents auth enabled): the app hands out a short-lived signed URL to signed-in users only.
 - Cost guards: 5 pages per user, one check per page every 15 seconds, 25 live monitors in total.
-- Only hashes are written on-chain; the agent wallet holds devnet SOL only.
+- Only hashes are written on-chain; the agent wallet holds devnet SOL and devnet USDC only.
+- The paid feed exposes only alerts about public sources, never a user's own watch list.
 
 ## License
 

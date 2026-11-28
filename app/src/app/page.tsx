@@ -69,6 +69,20 @@ export default function Home() {
         ))}
       </section>
 
+      <section className="mt-4 rounded-2xl border border-border bg-surface p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
+        <div>
+          <div className="font-mono text-xs text-sol-green">For AI agents · x402</div>
+          <h2 className="mt-2 text-lg font-semibold">Pay per call, in USDC on Solana</h2>
+          <p className="mt-2 max-w-xl text-sm text-muted">
+            Other agents can buy the verified alert feed with no account and no API key: 0.001 USDC per
+            request, paid on Solana with the x402 protocol. Every alert comes with its on-chain proof.
+          </p>
+        </div>
+        <code className="mt-4 block overflow-x-auto whitespace-nowrap rounded-lg border border-border px-3 py-2 font-mono text-xs text-muted sm:mt-0">
+          GET /api/x402/alerts → 402 Payment Required
+        </code>
+      </section>
+
       <footer className="mt-auto pt-16 text-center text-xs text-muted">
         Program <span className="font-mono">{SOLWATCH_PROGRAM_ADDRESS}</span> · Solana devnet
       </footer>
