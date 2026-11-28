@@ -28,21 +28,9 @@ To follow real protocols, open **Suggested official Solana sources** and add Sol
 
 ## How it works
 
-```
-watched page ──► Firecrawl Monitor ──signed webhook──► /api/webhooks/firecrawl
-                    │ diff                (or "Check now" / daily cron: scrape + change tracking)
-                    ▼
-                 Claude (is it significant? title, spoken summary, severity, category)
-                    │
-          ┌─────────┴──────────┐
-          ▼                    ▼
-   ElevenLabs voice      Solana program: log_alert
-   (MP3 → Supabase        (sha256 of URL, page content and summary,
-    Storage)               severity, category, on-chain timestamp)
-          └─────────┬──────────┘
-                    ▼
-        Supabase (alerts table) ──Realtime──► dashboard plays the alert
-```
+![SolWatch workflow: watched pages → Firecrawl → Claude → ElevenLabs voice and Solana proof → Supabase Realtime dashboard, plus an x402 paid feed for other AI agents](docs/solwatch-workflow.png)
+
+<sub>Editable source: [`docs/solwatch-workflow.excalidraw`](docs/solwatch-workflow.excalidraw) (open it on excalidraw.com).</sub>
 
 1. **Watch.** A user adds official protocol pages (blog, announcements, governance forum), by URL or from a list of suggested official Solana sources.
 2. **Detect.** Each watched page gets its own **Firecrawl Monitor** (scheduled re-scrape). When the page changes, Firecrawl calls `/api/webhooks/firecrawl` (HMAC-signed `monitor.page` event) and the agent runs right away. "Check now" and a daily cron use Firecrawl scrape with change tracking as a fallback.
