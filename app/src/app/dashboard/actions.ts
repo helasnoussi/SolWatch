@@ -157,9 +157,18 @@ export async function runMonitorNow(id: string) {
     .select("firecrawl_monitor_id")
     .eq("id", id)
     .maybeSingle();
-  if (!watch?.firecrawl_monitor_id) return { ok: false };
-  await runWatchMonitor(watch.firecrawl_monitor_id);
-  return { ok: true };
+  if (!watch?.firecrawl_monitor_id) return { ok: false, message: "Monitor unavailable." };
+  try {
+    await runWatchMonitor(watch.firecrawl_monitor_id);
+    return { ok: true, message: "Monitor running on Firecrawl… an alert will appear here if the page changed." };
+  } catch (e) {
+    // Firecrawl answers 409 while a check is running and 429 past 3 manual runs per minute.
+    const status = (e as { status?: number; statusCode?: number }).status ?? (e as { statusCode?: number }).statusCode;
+    if (status === 409) return { ok: true, message: "A Firecrawl check is already running for this page… the alert will appear here." };
+    if (status === 429) return { ok: false, message: "Firecrawl rate limit: wait a minute, or use Check now." };
+    console.error("Run monitor failed:", e);
+    return { ok: false, message: "Monitor unavailable right now. Use Check now." };
+  }
 }
 
 export async function setLanguage(language: string) {

@@ -107,7 +107,7 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
             onClick={() =>
               startTransition(async () => {
                 const r = await runMonitorNow(watch.id);
-                setResult(r.ok ? "Monitor running on Firecrawl… an alert will appear here if the page changed." : "Monitor unavailable.");
+                setResult(r.message);
               })
             }
             disabled={pending}
