@@ -51,10 +51,9 @@ export async function analyzeChange(input: {
     : `<page>\n${input.markdown.slice(0, 20_000)}\n</page>`;
 
   const response = await client.beta.messages.parse({
-    model: "claude-opus-5-5",
+    // Triage and a short summary: Haiku is enough, at a fraction of Opus's price.
+    model: "claude-haiku-5-5",
     max_tokens: 4000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
     output_config: { effort: "low", format: betaZodOutputFormat(VerdictSchema) },
     system: SYSTEM.replace("{LANGUAGE}", language),
     messages: [
