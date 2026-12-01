@@ -18,9 +18,25 @@ export type Watch = {
 export type CheckResult =
   | { status: "baseline" | "unchanged" | "insignificant" }
   | { status: "alert"; alertId: string; errors: string[] }
+  | { status: "paused" }
   | { status: "error"; error: string };
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Shown when scraping or the AI call fails, e.g. once the provider credits run out. */
+export const PAUSED_STATUS = "live analysis paused";
+
+/** A provider call (Firecrawl, Claude) failed: the check is paused, not broken. */
+class ProviderUnavailable extends Error {}
+
+async function provider<T>(name: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    console.error(`${name} unavailable:`, e);
+    throw new ProviderUnavailable(`${name}: ${errorMessage(e)}`);
+  }
+}
 
 /**
  * One agent cycle for a watched page:
@@ -47,7 +63,7 @@ export async function checkWatch(
   try {
     const page = monitorDiff
       ? { markdown: "", diff: monitorDiff, changeStatus: "changed" }
-      : await scrapePage(watch.url, `watch-${watch.id}`);
+      : await provider("firecrawl", () => scrapePage(watch.url, `watch-${watch.id}`));
     // What the agent analysed: the full page, or the monitor's diff.
     const analysed = monitorDiff ?? page.markdown;
     const contentHash = toHex(sha256(analysed));
@@ -70,13 +86,15 @@ export async function checkWatch(
       .eq("user_id", watch.user_id)
       .maybeSingle();
     const code = profile?.language ?? "en";
-    const verdict = await analyzeChange({
-      url: watch.url,
-      label: watch.label,
-      diff: page.diff,
-      markdown: page.markdown,
-      language: isLanguageCode(code) ? LANGUAGES[code] : "English",
-    });
+    const verdict = await provider("claude", () =>
+      analyzeChange({
+        url: watch.url,
+        label: watch.label,
+        diff: page.diff,
+        markdown: page.markdown,
+        language: isLanguageCode(code) ? LANGUAGES[code] : "English",
+      }),
+    );
     if (!verdict.is_significant) {
       await markStatus("insignificant", nextSnapshot);
       return { status: "insignificant" };
@@ -128,6 +146,10 @@ export async function checkWatch(
     await markStatus("alert", nextSnapshot);
     return { status: "alert", alertId, errors };
   } catch (e) {
+    if (e instanceof ProviderUnavailable) {
+      await markStatus(PAUSED_STATUS);
+      return { status: "paused" };
+    }
     await markStatus(`error: ${errorMessage(e)}`.slice(0, 300));
     return { status: "error", error: errorMessage(e) };
   }

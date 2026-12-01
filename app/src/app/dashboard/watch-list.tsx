@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { deleteWatch, publishDemoPost, runMonitorNow, toggleWatch } from "./actions";
 import { ALERT_EVENT } from "./alert-feed";
 
+const PAUSED_MESSAGE = "Live analysis is paused for now. Existing alerts stay verifiable on-chain.";
+
 export type WatchRow = {
   id: string;
   url: string;
@@ -48,7 +50,9 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
               ? "No change since last check."
               : body.status === "insignificant"
                 ? "Changed, but nothing worth an alert."
-                : `Error: ${body.error ?? res.statusText}`,
+                : body.status === "paused"
+                  ? PAUSED_MESSAGE
+                  : `Error: ${body.error ?? res.statusText}`,
       );
     } catch (e) {
       setResult(`Error: ${(e as Error).message}`);
@@ -120,7 +124,9 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
       <p className="mt-2 text-xs text-muted">
         {result ??
           (watch.last_checked_at
-            ? `Last check ${new Date(watch.last_checked_at).toLocaleString()} · ${watch.last_status}`
+            ? watch.last_status === "live analysis paused"
+              ? PAUSED_MESSAGE
+              : `Last check ${new Date(watch.last_checked_at).toLocaleString()} · ${watch.last_status}`
             : "Never checked")}
       </p>
     </li>

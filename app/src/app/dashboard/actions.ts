@@ -167,7 +167,7 @@ export async function runMonitorNow(id: string) {
     if (status === 409) return { ok: true, message: "A Firecrawl check is already running for this page… the alert will appear here." };
     if (status === 429) return { ok: false, message: "Firecrawl rate limit: wait a minute, or use Check now." };
     console.error("Run monitor failed:", e);
-    return { ok: false, message: "Monitor unavailable right now. Use Check now." };
+    return { ok: false, message: "Live analysis is paused for now. Existing alerts stay verifiable on-chain." };
   }
 }
 
