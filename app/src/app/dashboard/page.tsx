@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Logo } from "@/components/logo";
+import { seedSampleAlerts } from "@/lib/sample-alerts";
 import { getRegistryStats } from "@/lib/solana/agent";
 import { explorerAddress } from "@/lib/solana/program";
 import { createSupabaseServer } from "@/lib/supabase/server";
@@ -25,6 +26,11 @@ export default async function Dashboard() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  // First visit: copy a few proven sample alerts so the feed is never empty.
+  if (user) await seedSampleAlerts(user, origin);
+
   const [{ data: watches }, { data: alerts }, { data: profile }, stats] = await Promise.all([
     supabase.from("watches").select("*").order("created_at"),
     supabase.from("alerts").select("*").order("created_at", { ascending: false }).limit(30),
@@ -42,8 +48,6 @@ export default async function Dashboard() {
     audio_url: a.audio_path ? (audioByPath.get(a.audio_path) ?? null) : null,
   }));
 
-  const h = await headers();
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const hasDemoWatch = (watches ?? []).some((w) => w.url === `${origin}/demo`);
 
   return (
