@@ -29,6 +29,18 @@ const severityStyle: Record<number, string> = {
 
 export const ALERT_EVENT = "solwatch:alert";
 
+/** Turns raw provider errors (e.g. an ElevenLabs quota JSON dump) into a short note for the card. */
+export function friendlyError(error: string): string {
+  if (error.startsWith("voice:")) {
+    return /quota_exceeded|credits|401|429/i.test(error)
+      ? "Voice unavailable (out of ElevenLabs credits). Text and on-chain proof are unaffected."
+      : "Voice unavailable for this alert. Text and on-chain proof are unaffected.";
+  }
+  if (error.startsWith("audio upload:")) return "Voice could not be saved for this alert.";
+  if (error.startsWith("solana:")) return "On-chain proof could not be written for this alert.";
+  return error;
+}
+
 /** Alerts are read one after another: severity jingle (ElevenLabs Sound Effects), then the voice. */
 let playback: Promise<void> = Promise.resolve();
 
@@ -169,7 +181,7 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
                   Transaction ↗
                 </a>
               )}
-              {a.errors?.length > 0 && <span className="text-amber-400">{a.errors.join(" · ")}</span>}
+              {a.errors?.length > 0 && <span className="text-amber-400">{[...new Set(a.errors.map(friendlyError))].join(" · ")}</span>}
             </div>
           </li>
         ))}
