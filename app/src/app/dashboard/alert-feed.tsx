@@ -81,7 +81,10 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
         const { data } = await supabase.storage.from("alert-audio").createSignedUrl(row.audio_path, 3600);
         audioUrl = data?.signedUrl ?? null;
       }
-      setAlerts((prev) => [{ ...row, audio_url: audioUrl }, ...prev]);
+      // Keep newest first even when rows arrive out of order (e.g. sample alerts copied with their original dates).
+      setAlerts((prev) =>
+        [{ ...row, audio_url: audioUrl }, ...prev].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+      );
       setFreshId(row.id);
       if (autoplayRef.current) playAlert(row.severity, audioUrl);
       // Refresh server data (on-chain counters, watch status) without losing the feed.
