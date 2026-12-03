@@ -11,6 +11,7 @@ import {
 } from "@/generated/solwatch/src/generated";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import { findAlertPda, rpcSubscriptionsUrl, rpcUrl } from "./program";
+import { withProofRetries } from "./retry";
 
 let agentSigner: Promise<KeyPairSigner> | undefined;
 
@@ -37,17 +38,24 @@ async function getAgentClient() {
 
 export type OnchainProof = { signature: string; alertPda: string };
 
-/**
- * Writes the alert hashes to a new Alert PDA. Creates the agent's registry in
- * the same transaction the first time.
- */
-export async function logAlertOnchain(input: {
+type AlertInput = {
   urlHash: Uint8Array;
   contentHash: Uint8Array;
   summaryHash: Uint8Array;
   severity: number;
   category: Category;
-}): Promise<OnchainProof> {
+};
+
+/**
+ * Writes the alert hashes to a new Alert PDA. Creates the agent's registry in
+ * the same transaction the first time. Alerts proven at the same moment can
+ * collide on the same index: each retry re-reads the registry (see retry.ts).
+ */
+export function logAlertOnchain(input: AlertInput): Promise<OnchainProof> {
+  return withProofRetries(() => logAlertOnce(input));
+}
+
+async function logAlertOnce(input: AlertInput): Promise<OnchainProof> {
   const client = await getAgentClient();
   const authority = client.identity;
   const [registry] = await findRegistryPda({ authority: authority.address });
