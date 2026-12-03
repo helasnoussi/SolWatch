@@ -26,6 +26,8 @@ Built for the Dev3pack Global Hackathon (co-hosted by Solana).
 
 Demo video (3 min): **https://youtu.be/41CU_LndGtM**
 
+Follow the build: **[@SolWatchApp on X](https://x.com/SolWatchApp)**
+
 Live demo: **https://sol-watch-phi.vercel.app** · On-chain proof example: [/proof/DGH4NSii…](https://sol-watch-phi.vercel.app/proof/DGH4NSiiXdZba8KyheXNThzZWu7VzUqjiBtBxaV4TG8s) · x402 payment example: [tx 4fzVKm…](https://explorer.solana.com/tx/4fzVKm4coPa8AwTMhB4jQ6ixirg18uFY85VRcai31QBT8U2aQXWtkEcsktAgDeo5DkSzAKGCbkAPbFADM4Xe38q5?cluster=devnet)
 
 ## Try it in two minutes
