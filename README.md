@@ -4,6 +4,16 @@
 
 **AI agent tracking Solana protocol announcements, delivering curated voice alerts with verifiable on-chain proof.**
 
+Protocols announce exploits, parameter changes and governance votes on their own blogs and forums, and users who miss them can lose funds. SolWatch watches those official pages for you. When one changes, it tells you in a few spoken sentences what changed, how urgent it is, and whether you need to act, and it anchors the alert on Solana so anyone can check that the alert was not edited after the fact.
+
+Solana protocols publish their security notices and governance changes in English, on their own blogs and forums. SolWatch is built for the many Solana users who don't read technical English fast enough to act on them: each alert is spoken in their own language (12 supported).
+
+## Traction
+
+As of December 3, 2026, the agent has anchored **81 alerts from real sources** on Solana devnet since November 29. They cover **63 changes** it detected on 6 official ecosystem sources: Solana news, Jupiter research, and the Marinade, Solana and Jito forums, plus the Helius blog. It has kept running on its own since the hackathon ended, with 65 of those alerts on December 2 and 3 alone.
+
+The on-chain registry counter ([`8os4rWy1…`](https://explorer.solana.com/address/8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7?cluster=devnet)) shows 118 alerts in total: the rest come from the fictional demo blog used in the walkthrough below, which is also where every *critical* alert so far comes from.
+
 Built for the Dev3pack Global Hackathon (co-hosted by Solana).
 
 ## Deployments (Solana devnet)
