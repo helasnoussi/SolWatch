@@ -44,7 +44,7 @@ To follow real protocols, open **Suggested official Solana sources** and add Sol
 
 ## How it works
 
-![SolWatch workflow: watched pages → Firecrawl → Claude → ElevenLabs voice and Solana proof → Supabase Realtime dashboard, plus an x402 paid feed for other AI agents](docs/solwatch-workflow.png)
+![SolWatch workflow: watched pages → Firecrawl → Claude → Solana proof → Supabase Realtime dashboard, with the ElevenLabs voice generated on first listen, plus an x402 paid feed for other AI agents](docs/solwatch-workflow.png)
 
 <sub>Editable source: [`docs/solwatch-workflow.excalidraw`](docs/solwatch-workflow.excalidraw) (open it on excalidraw.com).</sub>
 
@@ -109,7 +109,9 @@ If you deploy your own copy, update the program ID (`anchor keys sync`), copy th
 
 1. Create a project, open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/002_profiles.sql`](supabase/002_profiles.sql) and [`supabase/003_monitors.sql`](supabase/003_monitors.sql).
 2. **Authentication → Sign In / Providers**: enable anonymous sign-ins (the "Try it instantly" button).
-3. **Authentication → URL Configuration**: set the Site URL to your app URL and add `<app URL>/auth/callback` to the redirect URLs.
+3. **Authentication → URL Configuration**: set the Site URL to your app URL and add `<app URL>/auth/callback` to the redirect URLs. For Vercel preview deployments, also add `https://*-<vercel team>.vercel.app/auth/callback`.
+4. **Authentication → Emails → SMTP Settings**: enable custom SMTP. Supabase's built-in mailer sends only to members of your Supabase team, at most 2 emails per hour, so other people never receive their sign-in link. Any SMTP provider works; the live demo uses the free Brevo plan (`smtp-relay.brevo.com`, port 587, login and SMTP key from Brevo → SMTP & API, a verified sender address). Then raise the email limit in **Authentication → Rate Limits** if needed.
+5. **Authentication → Emails → Templates**: in **Confirm signup** and **Magic Link**, replace `{{ .ConfirmationURL }}` with `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email`. The link is then verified by the server (`app/src/app/auth/callback/route.ts`), so it works in any browser or device, not only the one that asked for it.
 
 ### 3. App
 
