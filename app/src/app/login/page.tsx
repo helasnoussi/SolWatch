@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </Link>
         <h1 className="mt-8 text-xl font-semibold">Sign in</h1>
         <p className="mt-1 text-sm text-muted">Jump in as a guest, or get a magic link by email.</p>
-        {error && <p className="mt-4 text-sm text-red-400">That link expired or was opened in another browser. Ask for a new one, or try as a guest.</p>}
+        {error && <p className="mt-4 text-sm text-red-400">That link expired or was already used. Ask for a new one, or try as a guest.</p>}
         <LoginForm />
       </div>
     </main>

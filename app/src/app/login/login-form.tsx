@@ -40,7 +40,7 @@ export function LoginForm() {
   }
 
   if (state === "sent") {
-    return <p className="mt-6 text-sm text-sol-green">Check your inbox and open the link on this device.</p>;
+    return <p className="mt-6 text-sm text-sol-green">Check your inbox (and your spam folder), then open the link.</p>;
   }
 
   return (
