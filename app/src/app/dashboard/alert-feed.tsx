@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
 import { explorerTx } from "@/lib/solana/program";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
@@ -29,16 +29,36 @@ const severityStyle: Record<number, string> = {
 
 export const ALERT_EVENT = "solwatch:alert";
 
-/** Turns raw provider errors (e.g. an ElevenLabs quota JSON dump) into a short note for the card. */
+/**
+ * Voice errors saved by the old pipeline, when voices were generated with the
+ * alert. The voice is now made on first listen, so the play button replaces them.
+ */
+const isVoiceError = (error: string) => error.startsWith("voice:") || error.startsWith("audio upload:");
+
+/** Turns raw provider errors into a short note for the card. */
 export function friendlyError(error: string): string {
-  if (error.startsWith("voice:")) {
-    return /quota_exceeded|credits|401|429/i.test(error)
-      ? "Voice unavailable (out of ElevenLabs credits). Text and on-chain proof are unaffected."
-      : "Voice unavailable for this alert. Text and on-chain proof are unaffected.";
-  }
-  if (error.startsWith("audio upload:")) return "Voice could not be saved for this alert.";
   if (error.startsWith("solana:")) return "On-chain proof could not be written for this alert.";
   return error;
+}
+
+type VoiceStatus = "loading" | "error";
+
+/** One request per alert at a time, so autoplay and a click never pay for the same voice twice. */
+const voiceRequests = new Map<string, Promise<string>>();
+
+function requestVoice(alertId: string): Promise<string> {
+  let request = voiceRequests.get(alertId);
+  if (!request) {
+    request = fetch(`/api/alerts/${alertId}/voice`, { method: "POST" }).then(async (res) => {
+      const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!res.ok || !body.url) throw new Error(body.error ?? `HTTP ${res.status}`);
+      return body.url;
+    });
+    voiceRequests.set(alertId, request);
+    // A failed request (e.g. out of ElevenLabs credits) can be retried later.
+    request.catch(() => voiceRequests.delete(alertId));
+  }
+  return request;
 }
 
 /** Alerts are read one after another: severity jingle (ElevenLabs Sound Effects), then the voice. */
@@ -53,9 +73,11 @@ function playClip(url: string) {
   });
 }
 
-function playAlert(severity: number, voiceUrl: string | null) {
+/** The voice may still be generating while the jingle plays: it is awaited after the jingle. */
+function playAlert(severity: number, voice: Promise<string | null>) {
   playback = playback.then(async () => {
     await playClip(`/sounds/severity-${severity}.mp3`);
+    const voiceUrl = await voice;
     if (voiceUrl) await playClip(voiceUrl);
   });
 }
@@ -65,7 +87,28 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
   const [autoplay, setAutoplay] = useState(true);
   const autoplayRef = useRef(true);
   const [freshId, setFreshId] = useState<string | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState<Record<string, VoiceStatus>>({});
+  // Alert whose play button was just pressed: its player starts as soon as the voice is ready.
+  const [startId, setStartId] = useState<string | null>(null);
   const router = useRouter();
+
+  /** Gets the alert's voice URL, generating the voice on first listen. Null if unavailable. */
+  const loadVoice = useCallback(async (alertId: string): Promise<string | null> => {
+    setVoiceStatus((s) => ({ ...s, [alertId]: "loading" }));
+    try {
+      const url = await requestVoice(alertId);
+      setAlerts((prev) => prev.map((a) => (a.id === alertId ? { ...a, audio_url: url } : a)));
+      setVoiceStatus((s) => {
+        const next = { ...s };
+        delete next[alertId];
+        return next;
+      });
+      return url;
+    } catch {
+      setVoiceStatus((s) => ({ ...s, [alertId]: "error" }));
+      return null;
+    }
+  }, []);
 
   // Alert ids already in the feed, so realtime and "Check now" never add or play one twice.
   const seenRef = useRef(new Set(initialAlerts.map((a) => a.id)));
@@ -86,7 +129,10 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
         [{ ...row, audio_url: audioUrl }, ...prev].sort((a, b) => b.created_at.localeCompare(a.created_at)),
       );
       setFreshId(row.id);
-      if (autoplayRef.current) playAlert(row.severity, audioUrl);
+      if (autoplayRef.current) {
+        // Start generating now so the voice is (nearly) ready when the jingle ends.
+        playAlert(row.severity, audioUrl ? Promise.resolve(audioUrl) : loadVoice(row.id));
+      }
       // Refresh server data (on-chain counters, watch status) without losing the feed.
       router.refresh();
     }
@@ -130,7 +176,7 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
       window.removeEventListener(ALERT_EVENT, onCheckedAlert);
       supabase.removeChannel(channel);
     };
-  }, [userId, router]);
+  }, [userId, router, loadVoice]);
 
   return (
     <div className="mt-3">
@@ -172,7 +218,25 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
             </div>
             <h3 className="mt-2 font-semibold">{a.title}</h3>
             <p className="mt-1 text-sm text-muted">{a.summary}</p>
-            {a.audio_url && <audio controls src={a.audio_url} className="mt-3 h-9 w-full" />}
+            {a.audio_url ? (
+              <audio controls autoPlay={a.id === startId} src={a.audio_url} className="mt-3 h-9 w-full" />
+            ) : (
+              <button
+                type="button"
+                disabled={voiceStatus[a.id] === "loading"}
+                onClick={() => {
+                  setStartId(a.id);
+                  void loadVoice(a.id);
+                }}
+                className="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs hover:border-sol-purple disabled:opacity-60"
+              >
+                {voiceStatus[a.id] === "loading"
+                  ? "Generating voice…"
+                  : voiceStatus[a.id] === "error"
+                    ? "Voice unavailable, try again"
+                    : "▶ Play voice"}
+              </button>
+            )}
             <div className="mt-3 flex flex-wrap gap-3 text-xs">
               {a.alert_pda && (
                 <Link href={`/proof/${a.alert_pda}`} className="text-sol-green hover:underline">
@@ -184,7 +248,11 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
                   Transaction ↗
                 </a>
               )}
-              {a.errors?.length > 0 && <span className="text-amber-400">{[...new Set(a.errors.map(friendlyError))].join(" · ")}</span>}
+              {a.errors?.some((e) => !isVoiceError(e)) && (
+                <span className="text-amber-400">
+                  {[...new Set(a.errors.filter((e) => !isVoiceError(e)).map(friendlyError))].join(" · ")}
+                </span>
+              )}
             </div>
           </li>
         ))}
