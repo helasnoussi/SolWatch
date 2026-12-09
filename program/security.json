@@ -1,28 +1,16 @@
 {
   "name": "solwatch",
-  "logo": "https://solana.com/src/img/branding/solanaLogoMark.png",
-  "description": "A fresh Anchor program!",
-  "notification": "Remember to review and publish this metadata with `anchor program deploy --security-metadata` once the contents are accurate.",
-  "sdk": "https://github.com/your-sdk",
-  "project_url": "https://github.com/your-project/",
+  "description": "AI agent tracking Solana protocol announcements: curated voice alerts, verifiable on-chain proof, and an x402 pay-per-call feed for other AI agents.",
+  "project_url": "https://github.com/helasnoussi/SolWatch",
   "contacts": [
-    "email:security@example.com",
-    "discord:MyProgram#1234",
-    "twitter:@MyProgram"
+    "link:https://github.com/helasnoussi/SolWatch/security/advisories/new",
+    "twitter:@SolWatchApp"
   ],
-  "policy": "https://example.com/security-policy",
+  "policy": "https://github.com/helasnoussi/SolWatch/security",
   "preferred_languages": [
     "en",
-    "de"
+    "fr"
   ],
-  "encryption": "https://example.com/pgp-key",
-  "source_code": "https://github.com/your-source-code/",
-  "source_release": "v0.1.0",
-  "source_revision": "abc123def456",
-  "auditors": [
-    "Audit Firm A",
-    "Security Researcher B"
-  ],
-  "acknowledgements": "https://example.com/security-acknowledgements",
+  "source_code": "https://github.com/helasnoussi/SolWatch",
   "version": "0.1.0"
 }
