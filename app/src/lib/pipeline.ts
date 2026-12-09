@@ -5,7 +5,6 @@ import { sha256, toHex } from "./hash";
 import { logAlertOnchain } from "./solana/agent";
 import { LANGUAGES, isLanguageCode } from "./languages";
 import { createSupabaseAdmin } from "./supabase/admin";
-import { speak } from "./voice";
 
 export type Watch = {
   id: string;
@@ -40,8 +39,9 @@ async function provider<T>(name: string, run: () => Promise<T>): Promise<T> {
 
 /**
  * One agent cycle for a watched page:
- * Firecrawl scrape → Claude verdict → (ElevenLabs voice ‖ Solana proof) → Supabase row.
- * Voice and on-chain proof are best effort: the alert is saved even if one fails.
+ * Firecrawl scrape → Claude verdict → Solana proof → Supabase row.
+ * The on-chain proof is best effort: the alert is saved even if it fails.
+ * The voice is generated later, on first listen (see alert-voice.ts).
  */
 export async function checkWatch(
   watch: Watch,
@@ -103,26 +103,18 @@ export async function checkWatch(
     const alertId = crypto.randomUUID();
     const urlHash = sha256(watch.url);
     const summaryHash = sha256(verdict.summary);
-    const audioPath = `${watch.user_id}/${alertId}.mp3`;
-
-    const [voice, proof] = await Promise.allSettled([
-      speak(`${verdict.title}. ${verdict.summary}`).then((mp3) =>
-        db.storage.from("alert-audio").upload(audioPath, mp3, { contentType: "audio/mpeg" }),
-      ),
-      logAlertOnchain({
-        urlHash,
-        contentHash: sha256(analysed),
-        summaryHash,
-        severity: verdict.severity,
-        category: verdict.category,
-      }),
-    ]);
 
     const errors: string[] = [];
-    const voiceOk = voice.status === "fulfilled" && !voice.value.error;
-    if (voice.status === "rejected") errors.push(`voice: ${errorMessage(voice.reason)}`);
-    else if (voice.value.error) errors.push(`audio upload: ${voice.value.error.message}`);
-    if (proof.status === "rejected") errors.push(`solana: ${errorMessage(proof.reason)}`);
+    const proof = await logAlertOnchain({
+      urlHash,
+      contentHash: sha256(analysed),
+      summaryHash,
+      severity: verdict.severity,
+      category: verdict.category,
+    }).catch((e: unknown) => {
+      errors.push(`solana: ${errorMessage(e)}`);
+      return null;
+    });
 
     const { error } = await db.from("alerts").insert({
       id: alertId,
@@ -136,9 +128,9 @@ export async function checkWatch(
       url_hash: toHex(urlHash),
       content_hash: contentHash,
       summary_hash: toHex(summaryHash),
-      audio_path: voiceOk ? audioPath : null,
-      tx_signature: proof.status === "fulfilled" ? proof.value.signature : null,
-      alert_pda: proof.status === "fulfilled" ? proof.value.alertPda : null,
+      audio_path: null,
+      tx_signature: proof?.signature ?? null,
+      alert_pda: proof?.alertPda ?? null,
       errors,
     });
     if (error) throw new Error(`saving alert: ${error.message}`);
