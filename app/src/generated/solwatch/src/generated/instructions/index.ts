@@ -8,3 +8,4 @@
 
 export * from "./initRegistry";
 export * from "./logAlert";
+export * from "./recordAlert";

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
-import { explorerTx } from "@/lib/solana/program";
+import { explorerTx, proofPath } from "@/lib/solana/program";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
 
 export type AlertRow = {
@@ -238,8 +238,8 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
               </button>
             )}
             <div className="mt-3 flex flex-wrap gap-3 text-xs">
-              {a.alert_pda && (
-                <Link href={`/proof/${a.alert_pda}`} className="text-sol-green hover:underline">
+              {proofPath(a) && (
+                <Link href={proofPath(a)!} className="text-sol-green hover:underline">
                   ✓ Verify on-chain proof
                 </Link>
               )}

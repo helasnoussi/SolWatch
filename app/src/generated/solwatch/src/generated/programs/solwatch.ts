@@ -45,12 +45,16 @@ import {
 import {
   getInitRegistryInstructionAsync,
   getLogAlertInstructionAsync,
+  getRecordAlertInstructionAsync,
   parseInitRegistryInstruction,
   parseLogAlertInstruction,
+  parseRecordAlertInstruction,
   type InitRegistryAsyncInput,
   type LogAlertAsyncInput,
   type ParsedInitRegistryInstruction,
   type ParsedLogAlertInstruction,
+  type ParsedRecordAlertInstruction,
+  type RecordAlertAsyncInput,
 } from "../instructions";
 import { findRegistryPda } from "../pdas";
 
@@ -96,6 +100,7 @@ export function identifySolwatchAccount(
 
 export enum SolwatchEvent {
   AlertLogged,
+  AlertRecorded,
 }
 
 export function identifySolwatchEvent(
@@ -113,6 +118,17 @@ export function identifySolwatchEvent(
   ) {
     return SolwatchEvent.AlertLogged;
   }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([108, 70, 118, 73, 189, 232, 155, 76]),
+      ),
+      0,
+    )
+  ) {
+    return SolwatchEvent.AlertRecorded;
+  }
   throw new Error(
     "The provided event could not be identified as a solwatch event.",
   );
@@ -121,6 +137,7 @@ export function identifySolwatchEvent(
 export enum SolwatchInstruction {
   InitRegistry,
   LogAlert,
+  RecordAlert,
 }
 
 export function identifySolwatchInstruction(
@@ -149,6 +166,17 @@ export function identifySolwatchInstruction(
   ) {
     return SolwatchInstruction.LogAlert;
   }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([113, 246, 23, 192, 212, 51, 79, 191]),
+      ),
+      0,
+    )
+  ) {
+    return SolwatchInstruction.RecordAlert;
+  }
   throw new SolanaError(
     SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_INSTRUCTION,
     { instructionData: data, programName: "solwatch" },
@@ -163,7 +191,10 @@ export type ParsedSolwatchInstruction<
     } & ParsedInitRegistryInstruction<TProgram>)
   | ({
       instructionType: SolwatchInstruction.LogAlert;
-    } & ParsedLogAlertInstruction<TProgram>);
+    } & ParsedLogAlertInstruction<TProgram>)
+  | ({
+      instructionType: SolwatchInstruction.RecordAlert;
+    } & ParsedRecordAlertInstruction<TProgram>);
 
 export function parseSolwatchInstruction<TProgram extends string>(
   instruction: Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array>,
@@ -182,6 +213,13 @@ export function parseSolwatchInstruction<TProgram extends string>(
       return {
         instructionType: SolwatchInstruction.LogAlert,
         ...parseLogAlertInstruction(instruction),
+      };
+    }
+    case SolwatchInstruction.RecordAlert: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: SolwatchInstruction.RecordAlert,
+        ...parseRecordAlertInstruction(instruction),
       };
     }
     default:
@@ -219,6 +257,11 @@ export type SolwatchPluginInstructions = {
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getLogAlertInstructionAsync> &
     SelfPlanAndSendFunctions;
+  recordAlert: (
+    input: RecordAlertAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getRecordAlertInstructionAsync> &
+    SelfPlanAndSendFunctions;
 };
 
 export type SolwatchPluginPdas = { registry: typeof findRegistryPda };
@@ -254,6 +297,14 @@ export function solwatchProgram(
             addSelfPlanAndSendFunctions(
               client,
               getLogAlertInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          recordAlert: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getRecordAlertInstructionAsync(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),

@@ -24,6 +24,7 @@ custom-panic = []
 anchor-lang = "1.2.2"
 
 [dev-dependencies]
+base64 = "0.22"
 litesvm = "0.15.0"
 solana-message = "4"
 solana-transaction = "4"

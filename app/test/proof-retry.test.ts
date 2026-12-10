@@ -35,8 +35,8 @@ describe("on-chain proof retries", () => {
   it("writes the proof on a later try after a collision", async () => {
     const attempt = vi.fn()
       .mockRejectedValueOnce(collisionError())
-      .mockResolvedValueOnce({ signature: "sig", alertPda: "pda" });
-    await expect(withProofRetries(attempt, noSleep)).resolves.toEqual({ signature: "sig", alertPda: "pda" });
+      .mockResolvedValueOnce({ signature: "sig" });
+    await expect(withProofRetries(attempt, noSleep)).resolves.toEqual({ signature: "sig" });
     expect(attempt).toHaveBeenCalledTimes(2);
   });
 

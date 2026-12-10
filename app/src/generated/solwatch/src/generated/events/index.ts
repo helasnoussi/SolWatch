@@ -7,3 +7,4 @@
  */
 
 export * from "./alertLogged";
+export * from "./alertRecorded";

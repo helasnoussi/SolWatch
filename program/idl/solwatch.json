@@ -67,7 +67,8 @@
     {
       "name": "log_alert",
       "docs": [
-        "Records the hashes of one alert in a new sequential PDA."
+        "Legacy: records the hashes of one alert in a new sequential PDA.",
+        "Superseded by `record_alert`; kept for the accounts it already created."
       ],
       "discriminator": [
         90,
@@ -155,6 +156,66 @@
           }
         }
       ]
+    },
+    {
+      "name": "record_alert",
+      "docs": [
+        "Records the hashes of one alert as an `AlertRecorded` event."
+      ],
+      "discriminator": [
+        113,
+        246,
+        23,
+        192,
+        212,
+        51,
+        79,
+        191
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "registry"
+          ]
+        },
+        {
+          "name": "registry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  103,
+                  105,
+                  115,
+                  116,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "LogAlertArgs"
+            }
+          }
+        }
+      ]
     }
   ],
   "accounts": [
@@ -198,6 +259,19 @@
         228,
         144
       ]
+    },
+    {
+      "name": "AlertRecorded",
+      "discriminator": [
+        108,
+        70,
+        118,
+        73,
+        189,
+        232,
+        155,
+        76
+      ]
     }
   ],
   "errors": [
@@ -226,7 +300,7 @@
     {
       "name": "Alert",
       "docs": [
-        "Timestamped proof of one alert. Only hashes are stored: the full text lives",
+        "Legacy timestamped proof of one alert. Only hashes are stored: the full text lives",
         "off-chain, and anyone can recompute the hashes to check it was not altered."
       ],
       "type": {
@@ -297,6 +371,9 @@
     },
     {
       "name": "AlertLogged",
+      "docs": [
+        "Emitted by the legacy `log_alert`."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
@@ -323,6 +400,73 @@
           },
           {
             "name": "summary_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "severity",
+            "type": "u8"
+          },
+          {
+            "name": "category",
+            "type": "u8"
+          },
+          {
+            "name": "logged_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AlertRecorded",
+      "docs": [
+        "Emitted by `record_alert`: the whole proof lives in the transaction."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "registry",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u64"
+          },
+          {
+            "name": "url_hash",
+            "docs": [
+              "sha256 of the watched page URL"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "content_hash",
+            "docs": [
+              "sha256 of the page content the agent analysed"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "summary_hash",
+            "docs": [
+              "sha256 of the AI summary that was spoken to the user"
+            ],
             "type": {
               "array": [
                 "u8",

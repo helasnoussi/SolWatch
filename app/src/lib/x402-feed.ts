@@ -1,3 +1,4 @@
+import { proofPath } from "./solana/program";
 import { SUGGESTED_SOURCES } from "./suggested-sources";
 
 const PUBLIC_SOURCES = new Set<string>(SUGGESTED_SOURCES.map((s) => s.url));
@@ -29,7 +30,8 @@ export function buildFeed(rows: FeedRow[], origin: string, limit: number) {
   const seen = new Set<string>();
   const alerts = [];
   for (const row of rows) {
-    if (!row.alert_pda || !isPublicSource(row.source, origin) || seen.has(row.content_hash)) continue;
+    const proof = proofPath(row);
+    if (!proof || !isPublicSource(row.source, origin) || seen.has(row.content_hash)) continue;
     seen.add(row.content_hash);
     alerts.push({
       title: row.title,
@@ -43,7 +45,7 @@ export function buildFeed(rows: FeedRow[], origin: string, limit: number) {
         cluster: "devnet",
         alert_pda: row.alert_pda,
         tx_signature: row.tx_signature,
-        verify_url: `${origin}/proof/${row.alert_pda}`,
+        verify_url: `${origin}${proof}`,
       },
     });
     if (alerts.length >= limit) break;

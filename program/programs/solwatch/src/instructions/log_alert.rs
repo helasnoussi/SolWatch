@@ -14,6 +14,19 @@ pub struct LogAlertArgs {
     pub category: u8,
 }
 
+impl LogAlertArgs {
+    pub fn validate(&self) -> Result<()> {
+        require!(
+            (MIN_SEVERITY..=MAX_SEVERITY).contains(&self.severity),
+            SolWatchError::InvalidSeverity
+        );
+        require!(self.category < CATEGORY_COUNT, SolWatchError::InvalidCategory);
+        Ok(())
+    }
+}
+
+/// Legacy: one Alert account per alert. Kept so the accounts created before
+/// `record_alert` stay decodable from the IDL; the app no longer calls it.
 #[derive(Accounts)]
 pub struct LogAlert<'info> {
     #[account(mut)]
@@ -40,15 +53,11 @@ pub struct LogAlert<'info> {
 }
 
 pub fn handle_log_alert(ctx: Context<LogAlert>, args: LogAlertArgs) -> Result<()> {
-    require!(
-        (MIN_SEVERITY..=MAX_SEVERITY).contains(&args.severity),
-        SolWatchError::InvalidSeverity
-    );
-    require!(args.category < CATEGORY_COUNT, SolWatchError::InvalidCategory);
+    args.validate()?;
 
     let now = Clock::get()?.unix_timestamp;
     let registry = &mut ctx.accounts.registry;
-    let index = registry.alert_count;
+    let index = registry.record(args.severity)?;
 
     let alert = &mut ctx.accounts.alert;
     alert.registry = registry.key();
@@ -60,16 +69,6 @@ pub fn handle_log_alert(ctx: Context<LogAlert>, args: LogAlertArgs) -> Result<()
     alert.category = args.category;
     alert.logged_at = now;
     alert.bump = ctx.bumps.alert;
-
-    registry.alert_count = index
-        .checked_add(1)
-        .ok_or(SolWatchError::CounterOverflow)?;
-    if args.severity == MAX_SEVERITY {
-        registry.critical_count = registry
-            .critical_count
-            .checked_add(1)
-            .ok_or(SolWatchError::CounterOverflow)?;
-    }
 
     emit!(AlertLogged {
         registry: registry.key(),

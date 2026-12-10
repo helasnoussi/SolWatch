@@ -32,7 +32,17 @@ export async function findAlertPda(registry: Address, index: bigint): Promise<Ad
   return pda;
 }
 
-export const explorerTx = (signature: string) =>
+/**
+ * Link to the public proof page of an alert. Alerts logged before
+ * 2026-12-10 have their own Alert account (alert_pda); newer ones are proven
+ * by the transaction that emitted the AlertRecorded event (tx_signature).
+ */
+export function proofPath(alert: { alert_pda: string | null; tx_signature: string | null }) {
+  const id = alert.alert_pda ?? alert.tx_signature;
+  return id ? `/proof/${id}` : null;
+}
+
+export const explorerTx =(signature: string) =>
   `https://explorer.solana.com/tx/${signature}?cluster=${CLUSTER}`;
 
 export const explorerAddress = (address: string) =>

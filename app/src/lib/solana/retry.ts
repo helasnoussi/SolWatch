@@ -10,14 +10,12 @@ import {
 
 /**
  * Errors after which the alert was certainly NOT written, so trying again
- * with a fresh alert index cannot log it twice.
+ * cannot log it twice.
  *
- * The usual one: several alerts are proven at the same moment (one page change,
- * many users watching it). They all read the same registry index and target the
- * same Alert PDA. The first one creates it; the others are rejected, either in
- * simulation (account already in use) or on-chain with
- * MaxLoadedAccountsDataSizeExceeded, because the data size limit was measured
- * while that PDA was still empty.
+ * Since record_alert (2026-12-10) concurrent alerts no longer collide on an
+ * Alert PDA; they only queue on the registry write lock. What remains is an
+ * expired blockhash or a failed simulation/preflight, e.g. while the RPC is
+ * congested. The account-collision codes are kept for the legacy log_alert.
  *
  * A timeout while waiting for confirmation is deliberately not here: that
  * transaction may have landed.
@@ -47,7 +45,7 @@ export function isRetryableProofError(error: unknown): boolean {
 export const PROOF_ATTEMPTS = 4;
 
 /**
- * Runs `attempt` (which must read the registry index itself) up to
+ * Runs `attempt` (which must build a fresh transaction each time) up to
  * PROOF_ATTEMPTS times, waiting a short random delay between tries so the
  * concurrent writers spread out.
  */

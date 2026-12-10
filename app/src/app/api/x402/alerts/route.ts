@@ -27,7 +27,7 @@ async function handler(request: NextRequest): Promise<NextResponse<unknown>> {
     .select(
       "title, summary, severity, category, created_at, url_hash, content_hash, summary_hash, tx_signature, alert_pda, watches!inner(url)",
     )
-    .not("alert_pda", "is", null)
+    .not("tx_signature", "is", null)
     .order("created_at", { ascending: false })
     .limit(500);
 
