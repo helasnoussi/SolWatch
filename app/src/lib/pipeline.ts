@@ -130,7 +130,6 @@ export async function checkWatch(
       summary_hash: toHex(summaryHash),
       audio_path: null,
       tx_signature: proof?.signature ?? null,
-      alert_pda: proof?.alertPda ?? null,
       errors,
     });
     if (error) throw new Error(`saving alert: ${error.message}`);

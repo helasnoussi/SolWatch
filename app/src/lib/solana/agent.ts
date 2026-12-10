@@ -6,11 +6,11 @@ import {
   fetchMaybeRegistry,
   findRegistryPda,
   getInitRegistryInstructionAsync,
-  getLogAlertInstructionAsync,
+  getRecordAlertInstructionAsync,
   solwatchProgram,
 } from "@/generated/solwatch/src/generated";
 import { CATEGORIES, type Category } from "@/lib/categories";
-import { findAlertPda, rpcSubscriptionsUrl, rpcUrl } from "./program";
+import { rpcSubscriptionsUrl, rpcUrl } from "./program";
 import { withProofRetries } from "./retry";
 
 let agentSigner: Promise<KeyPairSigner> | undefined;
@@ -36,7 +36,7 @@ async function getAgentClient() {
     .use(solwatchProgram());
 }
 
-export type OnchainProof = { signature: string; alertPda: string };
+export type OnchainProof = { signature: string };
 
 type AlertInput = {
   urlHash: Uint8Array;
@@ -47,9 +47,9 @@ type AlertInput = {
 };
 
 /**
- * Writes the alert hashes to a new Alert PDA. Creates the agent's registry in
- * the same transaction the first time. Alerts proven at the same moment can
- * collide on the same index: each retry re-reads the registry (see retry.ts).
+ * Emits the alert hashes in an AlertRecorded event; the transaction signature
+ * is the proof. Creates the agent's registry in the same transaction the
+ * first time. Transient send failures are retried (see retry.ts).
  */
 export function logAlertOnchain(input: AlertInput): Promise<OnchainProof> {
   return withProofRetries(() => logAlertOnce(input));
@@ -60,25 +60,24 @@ async function logAlertOnce(input: AlertInput): Promise<OnchainProof> {
   const authority = client.identity;
   const [registry] = await findRegistryPda({ authority: authority.address });
   const existing = await fetchMaybeRegistry(client.rpc, registry);
-  const index = existing.exists ? existing.data.alertCount : BigInt(0);
-  const alert = await findAlertPda(registry, index);
 
   const instructions = [];
   if (!existing.exists) instructions.push(await getInitRegistryInstructionAsync({ authority }));
   instructions.push(
-    await getLogAlertInstructionAsync({
+    await getRecordAlertInstructionAsync({
       authority,
-      alert,
-      urlHash: input.urlHash,
-      contentHash: input.contentHash,
-      summaryHash: input.summaryHash,
-      severity: input.severity,
-      category: CATEGORIES.indexOf(input.category),
+      args: {
+        urlHash: input.urlHash,
+        contentHash: input.contentHash,
+        summaryHash: input.summaryHash,
+        severity: input.severity,
+        category: CATEGORIES.indexOf(input.category),
+      },
     }),
   );
 
   const result = await client.sendTransaction(instructions);
-  return { signature: String(result.context.signature), alertPda: alert };
+  return { signature: String(result.context.signature) };
 }
 
 /** On-chain counters of the agent registry, for the dashboard. */

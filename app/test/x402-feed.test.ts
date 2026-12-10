@@ -36,7 +36,7 @@ describe("x402 paid feed", () => {
         row({ title: "public", content_hash: shared }),
         row({ title: "same change seen by a second user", content_hash: shared }),
         row({ title: "private", source: "https://my-own-watch.xyz/blog" }),
-        row({ title: "not on-chain", alert_pda: null }),
+        row({ title: "not on-chain", alert_pda: null, tx_signature: null }),
         row({ title: "demo", source: `${ORIGIN}/demo` }),
       ],
       ORIGIN,
@@ -53,6 +53,12 @@ describe("x402 paid feed", () => {
       tx_signature: "sig",
       verify_url: `${ORIGIN}/proof/7FZUg7kns8cz4Z5t3ifpTuxhNqiPZBkDadFbMPwY7o8Z`,
     });
+  });
+
+  it("links alerts proven by an event to their transaction", () => {
+    const [alert] = buildFeed([row({ alert_pda: null, tx_signature: "5Sig" })], ORIGIN, 10);
+    expect(alert.onchain.verify_url).toBe(`${ORIGIN}/proof/5Sig`);
+    expect(alert.onchain.alert_pda).toBeNull();
   });
 
   it("respects the limit and clamps ?limit=", () => {

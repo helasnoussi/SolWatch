@@ -22,8 +22,14 @@ pub mod solwatch {
         instructions::init_registry::handle_init_registry(ctx)
     }
 
-    /// Records the hashes of one alert in a new sequential PDA.
+    /// Legacy: records the hashes of one alert in a new sequential PDA.
+    /// Superseded by `record_alert`; kept for the accounts it already created.
     pub fn log_alert(ctx: Context<LogAlert>, args: LogAlertArgs) -> Result<()> {
         instructions::log_alert::handle_log_alert(ctx, args)
+    }
+
+    /// Records the hashes of one alert as an `AlertRecorded` event.
+    pub fn record_alert(ctx: Context<RecordAlert>, args: LogAlertArgs) -> Result<()> {
+        instructions::record_alert::handle_record_alert(ctx, args)
     }
 }

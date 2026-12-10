@@ -14,8 +14,6 @@ import {
   getBytesEncoder,
   getStructDecoder,
   getStructEncoder,
-  getU8Decoder,
-  getU8Encoder,
   SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
   SolanaError,
   transformEncoder,
@@ -44,6 +42,12 @@ import {
 } from "@solana/program-client-core";
 import { findRegistryPda } from "../pdas";
 import { SOLWATCH_PROGRAM_ADDRESS } from "../programs";
+import {
+  getLogAlertArgsDecoder,
+  getLogAlertArgsEncoder,
+  type LogAlertArgs,
+  type LogAlertArgsArgs,
+} from "../types";
 
 export const LOG_ALERT_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   90, 181, 179, 139, 211, 106, 208, 95,
@@ -84,30 +88,16 @@ export type LogAlertInstruction<
 
 export type LogAlertInstructionData = {
   discriminator: ReadonlyUint8Array;
-  urlHash: ReadonlyUint8Array;
-  contentHash: ReadonlyUint8Array;
-  summaryHash: ReadonlyUint8Array;
-  severity: number;
-  category: number;
+  args: LogAlertArgs;
 };
 
-export type LogAlertInstructionDataArgs = {
-  urlHash: ReadonlyUint8Array;
-  contentHash: ReadonlyUint8Array;
-  summaryHash: ReadonlyUint8Array;
-  severity: number;
-  category: number;
-};
+export type LogAlertInstructionDataArgs = { args: LogAlertArgsArgs };
 
 export function getLogAlertInstructionDataEncoder(): FixedSizeEncoder<LogAlertInstructionDataArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
-      ["urlHash", fixEncoderSize(getBytesEncoder(), 32)],
-      ["contentHash", fixEncoderSize(getBytesEncoder(), 32)],
-      ["summaryHash", fixEncoderSize(getBytesEncoder(), 32)],
-      ["severity", getU8Encoder()],
-      ["category", getU8Encoder()],
+      ["args", getLogAlertArgsEncoder()],
     ]),
     (value) => ({ ...value, discriminator: LOG_ALERT_DISCRIMINATOR }),
   );
@@ -116,11 +106,7 @@ export function getLogAlertInstructionDataEncoder(): FixedSizeEncoder<LogAlertIn
 export function getLogAlertInstructionDataDecoder(): FixedSizeDecoder<LogAlertInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
-    ["urlHash", fixDecoderSize(getBytesDecoder(), 32)],
-    ["contentHash", fixDecoderSize(getBytesDecoder(), 32)],
-    ["summaryHash", fixDecoderSize(getBytesDecoder(), 32)],
-    ["severity", getU8Decoder()],
-    ["category", getU8Decoder()],
+    ["args", getLogAlertArgsDecoder()],
   ]);
 }
 
@@ -145,11 +131,7 @@ export type LogAlertAsyncInput<
   registry?: TAccountRegistry;
   alert: TAccountAlert;
   systemProgram?: TAccountSystemProgram;
-  urlHash: LogAlertInstructionDataArgs["urlHash"];
-  contentHash: LogAlertInstructionDataArgs["contentHash"];
-  summaryHash: LogAlertInstructionDataArgs["summaryHash"];
-  severity: LogAlertInstructionDataArgs["severity"];
-  category: LogAlertInstructionDataArgs["category"];
+  args: LogAlertInstructionDataArgs["args"];
 };
 
 export async function getLogAlertInstructionAsync<
@@ -287,11 +269,7 @@ export type LogAlertInput<
   registry: TAccountRegistry;
   alert: TAccountAlert;
   systemProgram?: TAccountSystemProgram;
-  urlHash: LogAlertInstructionDataArgs["urlHash"];
-  contentHash: LogAlertInstructionDataArgs["contentHash"];
-  summaryHash: LogAlertInstructionDataArgs["summaryHash"];
-  severity: LogAlertInstructionDataArgs["severity"];
-  category: LogAlertInstructionDataArgs["category"];
+  args: LogAlertInstructionDataArgs["args"];
 };
 
 export function getLogAlertInstruction<
