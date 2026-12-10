@@ -1,6 +1,11 @@
 import "server-only";
 import Firecrawl from "@mendable/firecrawl-js";
 
+export type Monitor = Awaited<ReturnType<Firecrawl["getMonitor"]>>;
+
+const WEBHOOK_PATH = "/api/webhooks/firecrawl";
+const NAME_PREFIX = "SolWatch · ";
+
 let client: Firecrawl | undefined;
 const firecrawl = () => (client ??= new Firecrawl({ apiKey: process.env.FIRECRAWL_API_KEY }));
 
@@ -17,7 +22,7 @@ export const MAX_LIVE_MONITORS = Number(process.env.FIRECRAWL_MAX_MONITORS || 25
  */
 export async function createWatchMonitor(url: string, appUrl: string) {
   const monitor = await firecrawl().createMonitor({
-    name: `SolWatch · ${url}`.slice(0, 100),
+    name: `${NAME_PREFIX}${url}`.slice(0, 100),
     schedule: { text: MONITOR_SCHEDULE },
     targets: [
       {
@@ -27,7 +32,7 @@ export async function createWatchMonitor(url: string, appUrl: string) {
       },
     ],
     webhook: {
-      url: `${appUrl}/api/webhooks/firecrawl`,
+      url: `${appUrl}${WEBHOOK_PATH}`,
       events: ["monitor.page"],
     },
     retentionDays: 7,
@@ -46,4 +51,19 @@ export async function deleteWatchMonitor(monitorId: string) {
 /** Starts a check right away; the result arrives through the same webhook. */
 export async function runWatchMonitor(monitorId: string) {
   await firecrawl().runMonitor(monitorId);
+}
+
+/**
+ * Every SolWatch monitor of the Firecrawl team (webhook to SolWatch, from
+ * production or a preview, or a SolWatch name), so monitors of other
+ * projects are never touched.
+ */
+export async function listSolWatchMonitors(): Promise<Monitor[]> {
+  const all: Monitor[] = [];
+  for (let offset = 0; ; offset += 100) {
+    const page = await firecrawl().listMonitors({ limit: 100, offset });
+    all.push(...page);
+    if (page.length < 100) break;
+  }
+  return all.filter((m) => m.webhook?.url?.endsWith(WEBHOOK_PATH) || m.name.startsWith(NAME_PREFIX));
 }
