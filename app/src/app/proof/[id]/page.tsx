@@ -26,6 +26,7 @@ export default async function ProofPage({ params }: PageProps<"/proof/[id]">) {
     .from("alerts")
     .select("title, summary, watches(url)")
     .eq(isAccount ? "alert_pda" : "tx_signature", id)
+    .limit(1)
     .maybeSingle();
   const ownUrl = (own?.watches as unknown as { url: string } | null)?.url;
 

@@ -14,9 +14,9 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: () => ({
       update: (row: Record<string, unknown>) => {
         updates.push(row);
-        return { eq: async () => ({}) };
+        return { in: async () => ({}) };
       },
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }),
+      select: () => ({ in: async () => ({ data: [] }) }),
     }),
   }),
 }));

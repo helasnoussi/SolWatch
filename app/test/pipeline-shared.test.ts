@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type Row = Record<string, unknown>;
+const watchUpdates: { row: Row; ids: string[] }[] = [];
+const inserted: Row[] = [];
+const languages: Record<string, string> = {};
+const scrapePage = vi.fn();
+const analyzeChange = vi.fn();
+const logAlertOnchain = vi.fn();
+
+vi.mock("@/lib/firecrawl", () => ({ scrapePage }));
+vi.mock("@/lib/analyze", () => ({ analyzeChange }));
+vi.mock("@/lib/solana/agent", () => ({ logAlertOnchain }));
+vi.mock("@/lib/supabase/admin", () => ({
+  createSupabaseAdmin: () => ({
+    from: (table: string) => ({
+      update: (row: Row) => ({
+        in: async (_col: string, ids: string[]) => {
+          watchUpdates.push({ row, ids });
+          return {};
+        },
+      }),
+      select: () => ({
+        in: async (_col: string, userIds: string[]) => ({
+          data: table === "profiles" ? userIds.flatMap((id) => (languages[id] ? [{ user_id: id, language: languages[id] }] : [])) : [],
+        }),
+      }),
+      insert: async (rows: Row[]) => {
+        inserted.push(...rows);
+        return { error: null };
+      },
+    }),
+  }),
+}));
+
+const { checkUrl, publicLabel, urlTag } = await import("@/lib/pipeline");
+const { sha256, toHex } = await import("@/lib/hash");
+
+const URL = "https://solana.com/news";
+const OLD = "old-snapshot";
+const w = (id: string, over: Partial<{ last_content_hash: string | null; label: string }> = {}) => ({
+  id,
+  user_id: `u-${id}`,
+  url: URL,
+  label: `private label of ${id}`,
+  last_content_hash: OLD,
+  ...over,
+});
+
+const verdict = (language: string) => ({
+  is_significant: true,
+  title: `title ${language}`,
+  summary: `summary ${language}`,
+  severity: 2,
+  category: "governance",
+});
+
+describe("one analysis per URL", () => {
+  beforeEach(() => {
+    watchUpdates.length = 0;
+    inserted.length = 0;
+    for (const k of Object.keys(languages)) delete languages[k];
+    vi.clearAllMocks();
+    scrapePage.mockResolvedValue({ markdown: "new page", changeStatus: "changed", diff: "+news" });
+    analyzeChange.mockImplementation(async ({ language }: { language: string }) => verdict(language));
+    logAlertOnchain.mockImplementation(async () => ({ signature: `sig-${logAlertOnchain.mock.calls.length}` }));
+  });
+
+  it("scrapes once, analyses and proves once per language, saves one alert per watcher", async () => {
+    languages["u-b"] = "fr";
+    const results = await checkUrl([w("a"), w("b"), w("c")]);
+
+    expect(scrapePage).toHaveBeenCalledTimes(1);
+    expect(scrapePage).toHaveBeenCalledWith(URL, urlTag(URL));
+    expect(analyzeChange.mock.calls.map(([input]) => input.language).sort()).toEqual(["English", "French"]);
+    expect(logAlertOnchain).toHaveBeenCalledTimes(2);
+
+    expect(inserted.map((r) => r.watch_id).sort()).toEqual(["a", "b", "c"]);
+    const en = inserted.filter((r) => r.title === "title English");
+    expect(en.map((r) => r.watch_id).sort()).toEqual(["a", "c"]);
+    expect(new Set(en.map((r) => r.tx_signature)).size).toBe(1);
+    expect(inserted.find((r) => r.watch_id === "b")?.tx_signature).not.toBe(en[0].tx_signature);
+    expect(new Set(inserted.map((r) => r.id)).size).toBe(3);
+
+    for (const id of ["a", "b", "c"]) expect(results.get(id)?.status).toBe("alert");
+    const alertUpdates = watchUpdates.filter((u) => u.row.last_status === "alert");
+    expect(alertUpdates.flatMap((u) => u.ids).sort()).toEqual(["a", "b", "c"]);
+    expect(alertUpdates[0].row.last_content_hash).toBe(toHex(sha256("new page")));
+  });
+
+  it("never shows Claude a user's own label", async () => {
+    await checkUrl([w("a")]);
+    expect(analyzeChange.mock.calls[0][0].label).toBe("Solana news");
+    expect(publicLabel("https://my-own-site.xyz/blog")).toBe("my-own-site.xyz");
+  });
+
+  it("only analyses the watchers that are behind", async () => {
+    const current = toHex(sha256("new page"));
+    const results = await checkUrl([w("new", { last_content_hash: null }), w("same", { last_content_hash: current }), w("behind")]);
+
+    expect(results.get("new")).toEqual({ status: "baseline" });
+    expect(results.get("same")).toEqual({ status: "unchanged" });
+    expect(results.get("behind")?.status).toBe("alert");
+    expect(inserted.map((r) => r.watch_id)).toEqual(["behind"]);
+  });
+
+  it("does nothing more when Firecrawl saw no change, and catches up stale snapshots", async () => {
+    scrapePage.mockResolvedValue({ markdown: "new page", changeStatus: "same", diff: undefined });
+    const results = await checkUrl([w("a"), w("b")]);
+
+    expect(analyzeChange).not.toHaveBeenCalled();
+    expect([...results.values()]).toEqual([{ status: "unchanged" }, { status: "unchanged" }]);
+    expect(watchUpdates[0].row.last_content_hash).toBe(toHex(sha256("new page")));
+  });
+
+  it("marks only the affected language when its verdict is not significant", async () => {
+    languages["u-b"] = "fr";
+    analyzeChange.mockImplementation(async ({ language }: { language: string }) =>
+      language === "French" ? { ...verdict(language), is_significant: false } : verdict(language),
+    );
+    const results = await checkUrl([w("a"), w("b")]);
+
+    expect(results.get("a")?.status).toBe("alert");
+    expect(results.get("b")).toEqual({ status: "insignificant" });
+    expect(logAlertOnchain).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the monitor diff for everyone without scraping", async () => {
+    const results = await checkUrl([w("a"), w("b", { last_content_hash: null })], "+diff from monitor");
+
+    expect(scrapePage).not.toHaveBeenCalled();
+    expect(analyzeChange).toHaveBeenCalledTimes(1);
+    expect(results.get("b")?.status).toBe("alert");
+    expect(inserted[0].content_hash).toBe(toHex(sha256("+diff from monitor")));
+  });
+
+  it("refuses watches of different URLs", async () => {
+    await expect(checkUrl([w("a"), { ...w("b"), url: "https://other.example" }])).rejects.toThrow();
+  });
+});

@@ -5,13 +5,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isLanguageCode } from "@/lib/languages";
 import { SUGGESTED_SOURCES } from "@/lib/suggested-sources";
-import {
-  createWatchMonitor,
-  deleteWatchMonitor,
-  MAX_LIVE_MONITORS,
-  runWatchMonitor,
-  setWatchMonitorActive,
-} from "@/lib/monitors";
+import { runWatchMonitor } from "@/lib/monitors";
+import { attachMonitor as attachSharedMonitor, syncMonitor } from "@/lib/shared-monitors";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
@@ -29,24 +24,8 @@ async function appUrl() {
   return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
 }
 
-/**
- * Best effort: attach a Firecrawl Monitor so the page is re-checked on a
- * schedule and changes arrive by webhook. The watch still works without it
- * ("Check now" and the daily cron).
- */
-async function attachMonitor(watch: { id: string; url: string; label: string }) {
-  try {
-    const admin = createSupabaseAdmin();
-    const { count } = await admin
-      .from("watches")
-      .select("*", { count: "exact", head: true })
-      .not("firecrawl_monitor_id", "is", null);
-    if ((count ?? 0) >= MAX_LIVE_MONITORS) return;
-    const monitorId = await createWatchMonitor(watch, await appUrl());
-    await admin.from("watches").update({ firecrawl_monitor_id: monitorId }).eq("id", watch.id);
-  } catch (e) {
-    console.error("Firecrawl monitor not created:", e);
-  }
+async function attachMonitor(watch: { id: string; url: string }) {
+  await attachSharedMonitor(watch, await appUrl());
 }
 
 export async function addWatch(formData: FormData) {
@@ -83,11 +62,7 @@ export async function toggleWatch(id: string, active: boolean) {
     .eq("id", id)
     .select("firecrawl_monitor_id")
     .maybeSingle();
-  if (watch?.firecrawl_monitor_id) {
-    await setWatchMonitorActive(watch.firecrawl_monitor_id, active).catch((e) =>
-      console.error("Firecrawl monitor not updated:", e),
-    );
-  }
+  if (watch?.firecrawl_monitor_id) await syncMonitor(watch.firecrawl_monitor_id);
   revalidatePath("/dashboard");
 }
 
@@ -99,11 +74,7 @@ export async function deleteWatch(id: string) {
     .eq("id", id)
     .select("firecrawl_monitor_id")
     .maybeSingle();
-  if (watch?.firecrawl_monitor_id) {
-    await deleteWatchMonitor(watch.firecrawl_monitor_id).catch((e) =>
-      console.error("Firecrawl monitor not deleted:", e),
-    );
-  }
+  if (watch?.firecrawl_monitor_id) await syncMonitor(watch.firecrawl_monitor_id);
   revalidatePath("/dashboard");
 }
 
@@ -149,7 +120,10 @@ export async function publishDemoPost() {
   revalidatePath("/demo");
 }
 
-/** Asks Firecrawl to run the page's monitor now (RLS: only the owner can read the watch). */
+/**
+ * Asks Firecrawl to run the page's monitor now (RLS: only the owner can read
+ * the watch). The monitor is shared: a change alerts everyone watching the page.
+ */
 export async function runMonitorNow(id: string) {
   const supabase = await createSupabaseServer();
   const { data: watch } = await supabase
