@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkUrl, type Watch } from "@/lib/pipeline";
-import { dedupeMonitors } from "@/lib/shared-monitors";
+import { reconcileMonitors } from "@/lib/shared-monitors";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { groupByUrl } from "@/lib/watch-groups";
 
@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const monitors = await dedupeMonitors().catch((e: unknown) => ({ error: String(e) }));
+  const monitors = await reconcileMonitors().catch((e: unknown) => ({ error: String(e) }));
 
   const { data: watches, error } = await createSupabaseAdmin()
     .from("watches")

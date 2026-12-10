@@ -2,8 +2,10 @@ import "server-only";
 import {
   createWatchMonitor,
   deleteWatchMonitor,
+  listSolWatchMonitors,
   MAX_LIVE_MONITORS,
   setWatchMonitorActive,
+  type Monitor,
 } from "./monitors";
 import { createSupabaseAdmin } from "./supabase/admin";
 import { groupByUrl } from "./watch-groups";
@@ -56,52 +58,87 @@ export async function syncMonitor(monitorId: string) {
 
 export type MonitorWatch = { id: string; url: string; active: boolean; firecrawl_monitor_id: string | null };
 
-export type MonitorPlan = {
-  /** Point these watches at the URL's kept monitor. */
-  assign: { monitorId: string; watchIds: string[] }[];
-  /** Duplicate monitors of a URL, no longer referenced once `assign` is applied. */
-  remove: string[];
-  /** Kept monitors whose URL gained or lost watches in the merge. */
-  status: { monitorId: string; active: boolean }[];
-};
-
-/**
- * Pure: how to go from any number of monitors per URL (one per watch, before
- * 2026-12-10) to one. Keeps a monitor of an active watch when there is one.
- */
-export function planMonitorDedup(watches: MonitorWatch[]): MonitorPlan {
-  const plan: MonitorPlan = { assign: [], remove: [], status: [] };
+/** Pure: points every watch of a URL at one monitor, preferably an active watch's. */
+export function planMonitorAssignments(watches: MonitorWatch[]) {
+  const assign: { monitorId: string; watchIds: string[] }[] = [];
   for (const group of groupByUrl(watches)) {
     const ids = [...new Set(group.flatMap((w) => (w.firecrawl_monitor_id ? [w.firecrawl_monitor_id] : [])))];
     if (ids.length === 0) continue;
     const keep = group.find((w) => w.active && w.firecrawl_monitor_id)?.firecrawl_monitor_id ?? ids[0];
     const watchIds = group.filter((w) => w.firecrawl_monitor_id !== keep).map((w) => w.id);
-    if (watchIds.length) plan.assign.push({ monitorId: keep, watchIds });
-    plan.remove.push(...ids.filter((id) => id !== keep));
-    if (ids.length > 1) plan.status.push({ monitorId: keep, active: group.some((w) => w.active) });
+    if (watchIds.length) assign.push({ monitorId: keep, watchIds });
   }
-  return plan;
+  return assign;
 }
 
-/** Idempotent: merges duplicate monitors so each URL has at most one. Run by the daily cron. */
-export async function dedupeMonitors() {
+export type ListedMonitor = Pick<Monitor, "id" | "status" | "createdAt">;
+
+/** Monitors this young are left alone: their watch row may not point at them yet. */
+const GRACE_MS = 10 * 60_000;
+
+/**
+ * Pure: Firecrawl calls that make the live monitors match the watches.
+ * `monitors` are SolWatch's monitors as listed by Firecrawl; `watches` are
+ * every watch after the assignments above. A monitor no watch points at is
+ * deleted; a referenced one runs iff one of its watches is active.
+ */
+export function planMonitorCleanup(monitors: ListedMonitor[], watches: MonitorWatch[], now: number) {
+  const remove: string[] = [];
+  const status: { monitorId: string; active: boolean }[] = [];
+  for (const m of monitors) {
+    if (m.status === "deleted") continue;
+    const users = watches.filter((w) => w.firecrawl_monitor_id === m.id);
+    if (users.length === 0) {
+      if (now - Date.parse(m.createdAt) > GRACE_MS) remove.push(m.id);
+      continue;
+    }
+    const active = users.some((w) => w.active);
+    if (active !== (m.status === "active")) status.push({ monitorId: m.id, active });
+  }
+  return { remove, status };
+}
+
+/**
+ * Idempotent, run by the daily cron: one monitor per URL, no orphan monitor
+ * spending credits, each monitor active iff someone actively watches its URL.
+ * What fails (credits, rate limit) is simply retried on the next run.
+ */
+export async function reconcileMonitors() {
+  // List first: a monitor created after this point is not touched.
+  const monitors = await listSolWatchMonitors();
+
   const admin = createSupabaseAdmin();
   const { data, error } = await admin.from("watches").select("id, url, active, firecrawl_monitor_id");
   if (error) throw new Error(`loading watches: ${error.message}`);
-  const plan = planMonitorDedup((data ?? []) as MonitorWatch[]);
+  const watches = (data ?? []) as MonitorWatch[];
 
-  for (const { monitorId, watchIds } of plan.assign) {
+  const assign = planMonitorAssignments(watches);
+  for (const { monitorId, watchIds } of assign) {
     const { error: e } = await admin.from("watches").update({ firecrawl_monitor_id: monitorId }).in("id", watchIds);
     if (e) throw new Error(`assigning monitor: ${e.message}`);
+    for (const w of watches) if (watchIds.includes(w.id)) w.firecrawl_monitor_id = monitorId;
   }
-  // Only once no watch points at them any more.
+
+  const plan = planMonitorCleanup(monitors, watches, Date.now());
   const failures: string[] = [];
+  let deleted = 0;
   for (const id of plan.remove) {
-    await deleteWatchMonitor(id).catch((e: unknown) => failures.push(`${id}: ${String(e)}`));
+    await deleteWatchMonitor(id).then(
+      () => deleted++,
+      (e: unknown) => failures.push(`delete ${id}: ${String(e)}`.slice(0, 200)),
+    );
   }
   for (const { monitorId, active } of plan.status) {
-    await setWatchMonitorActive(monitorId, active).catch((e: unknown) => failures.push(`${monitorId}: ${String(e)}`));
+    await setWatchMonitorActive(monitorId, active).catch((e: unknown) =>
+      failures.push(`${active ? "resume" : "pause"} ${monitorId}: ${String(e)}`.slice(0, 200)),
+    );
   }
-  if (failures.length) console.error("Monitor dedup failures:", failures);
-  return { merged: plan.assign.reduce((n, a) => n + a.watchIds.length, 0), deleted: plan.remove.length, failures };
+  if (failures.length) console.error("Monitor reconcile failures:", failures);
+  return {
+    monitors: monitors.filter((m) => m.status !== "deleted").length - deleted,
+    reassigned: assign.reduce((n, a) => n + a.watchIds.length, 0),
+    deleted,
+    statusChanges: plan.status.length,
+    failures,
+  };
 }
