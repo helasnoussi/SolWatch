@@ -7,29 +7,28 @@ const firecrawl = () => (client ??= new Firecrawl({ apiKey: process.env.FIRECRAW
 /** How often Firecrawl re-checks each watched page. Each check costs one scrape credit. */
 export const MONITOR_SCHEDULE = process.env.FIRECRAWL_MONITOR_SCHEDULE || "every 6 hours";
 
-/** Upper bound on live monitors across all users, to protect the credit balance. */
+/** Upper bound on monitors (one per distinct URL), to protect the credit balance. */
 export const MAX_LIVE_MONITORS = Number(process.env.FIRECRAWL_MAX_MONITORS || 25);
 
 /**
- * Creates a Firecrawl Monitor for one watched page. Firecrawl scrapes it on a
- * schedule and posts a signed `monitor.page` webhook back to SolWatch when the
- * page changes.
+ * Creates the Firecrawl Monitor of one watched URL (shared by everyone
+ * watching it, see shared-monitors.ts). Firecrawl scrapes it on a schedule and
+ * posts a signed `monitor.page` webhook back to SolWatch when the page changes.
  */
-export async function createWatchMonitor(watch: { id: string; url: string; label: string }, appUrl: string) {
+export async function createWatchMonitor(url: string, appUrl: string) {
   const monitor = await firecrawl().createMonitor({
-    name: `SolWatch · ${watch.label}`.slice(0, 100),
+    name: `SolWatch · ${url}`.slice(0, 100),
     schedule: { text: MONITOR_SCHEDULE },
     targets: [
       {
         type: "scrape",
-        urls: [watch.url],
+        urls: [url],
         scrapeOptions: { formats: ["markdown"], onlyMainContent: true },
       },
     ],
     webhook: {
       url: `${appUrl}/api/webhooks/firecrawl`,
       events: ["monitor.page"],
-      metadata: { watchId: watch.id },
     },
     retentionDays: 7,
   });

@@ -1,9 +1,10 @@
 import "server-only";
-import { analyzeChange } from "./analyze";
+import { analyzeChange, type Verdict } from "./analyze";
 import { scrapePage } from "./firecrawl";
 import { sha256, toHex } from "./hash";
 import { logAlertOnchain } from "./solana/agent";
-import { LANGUAGES, isLanguageCode } from "./languages";
+import { LANGUAGES, isLanguageCode, type LanguageCode } from "./languages";
+import { SUGGESTED_SOURCES } from "./suggested-sources";
 import { createSupabaseAdmin } from "./supabase/admin";
 
 export type Watch = {
@@ -38,110 +39,181 @@ async function provider<T>(name: string, run: () => Promise<T>): Promise<T> {
 }
 
 /**
- * One agent cycle for a watched page:
- * Firecrawl scrape → Claude verdict → Solana proof → Supabase row.
+ * Name of the page given to Claude. Not a user's own label: the verdict is
+ * shared by everyone watching the URL, and labels are private.
+ */
+export function publicLabel(url: string) {
+  return SUGGESTED_SOURCES.find((s) => s.url === url)?.label ?? new URL(url).hostname;
+}
+
+/** Firecrawl change-tracking tag: one per URL, shared by everyone watching it. */
+export const urlTag = (url: string) => `url-${toHex(sha256(url)).slice(0, 32)}`;
+
+/**
+ * One agent cycle for one page and everyone watching it:
+ * Firecrawl scrape (once) → Claude verdict (once per language) →
+ * Solana proof (once per language) → one Supabase alert row per watcher.
  * The on-chain proof is best effort: the alert is saved even if it fails.
  * The voice is generated later, on first listen (see alert-voice.ts).
+ *
+ * All `watches` must share one URL. Callers pass every active watch of that
+ * URL, so their snapshots move together with the shared Firecrawl tag.
  */
-export async function checkWatch(
-  watch: Watch,
+export async function checkUrl(
+  watches: Watch[],
   /** Diff already computed by a Firecrawl Monitor (webhook): skips our own scrape. */
   monitorDiff?: string,
-): Promise<CheckResult> {
+): Promise<Map<string, CheckResult>> {
+  const results = new Map<string, CheckResult>();
+  if (watches.length === 0) return results;
+  const { url } = watches[0];
+  if (watches.some((w) => w.url !== url)) throw new Error("checkUrl: watches must share one URL");
+
   const db = createSupabaseAdmin();
   /** `contentHash`: string = new snapshot, null = forget it, undefined = keep. */
-  const markStatus = (status: string, contentHash?: string | null) =>
-    db
+  const mark = async (group: Watch[], result: CheckResult, status: string, contentHash?: string | null) => {
+    for (const w of group) results.set(w.id, result);
+    await db
       .from("watches")
       .update({
         last_checked_at: new Date().toISOString(),
         last_status: status,
         ...(contentHash !== undefined ? { last_content_hash: contentHash } : {}),
       })
-      .eq("id", watch.id);
+      .in(
+        "id",
+        group.map((w) => w.id),
+      );
+  };
+  const fail = (group: Watch[], e: unknown) =>
+    e instanceof ProviderUnavailable
+      ? mark(group, { status: "paused" }, PAUSED_STATUS)
+      : mark(group, { status: "error", error: errorMessage(e) }, `error: ${errorMessage(e)}`.slice(0, 300));
 
+  let page: { markdown: string; diff: string | undefined; changeStatus: string | undefined };
   try {
-    const page = monitorDiff
+    page = monitorDiff
       ? { markdown: "", diff: monitorDiff, changeStatus: "changed" }
-      : await provider("firecrawl", () => scrapePage(watch.url, `watch-${watch.id}`));
-    // What the agent analysed: the full page, or the monitor's diff.
-    const analysed = monitorDiff ?? page.markdown;
-    const contentHash = toHex(sha256(analysed));
-    // After a monitor alert we have no full-page snapshot, so the next manual
-    // check starts a fresh baseline instead of re-alerting on the same change.
-    const nextSnapshot = monitorDiff ? null : contentHash;
-
-    if (!monitorDiff && !watch.last_content_hash) {
-      await markStatus("baseline", contentHash);
-      return { status: "baseline" };
-    }
-    if (!monitorDiff && (contentHash === watch.last_content_hash || page.changeStatus === "same")) {
-      await markStatus("unchanged");
-      return { status: "unchanged" };
-    }
-
-    const { data: profile } = await db
-      .from("profiles")
-      .select("language")
-      .eq("user_id", watch.user_id)
-      .maybeSingle();
-    const code = profile?.language ?? "en";
-    const verdict = await provider("claude", () =>
-      analyzeChange({
-        url: watch.url,
-        label: watch.label,
-        diff: page.diff,
-        markdown: page.markdown,
-        language: isLanguageCode(code) ? LANGUAGES[code] : "English",
-      }),
-    );
-    if (!verdict.is_significant) {
-      await markStatus("insignificant", nextSnapshot);
-      return { status: "insignificant" };
-    }
-
-    const alertId = crypto.randomUUID();
-    const urlHash = sha256(watch.url);
-    const summaryHash = sha256(verdict.summary);
-
-    const errors: string[] = [];
-    const proof = await logAlertOnchain({
-      urlHash,
-      contentHash: sha256(analysed),
-      summaryHash,
-      severity: verdict.severity,
-      category: verdict.category,
-    }).catch((e: unknown) => {
-      errors.push(`solana: ${errorMessage(e)}`);
-      return null;
-    });
-
-    const { error } = await db.from("alerts").insert({
-      id: alertId,
-      user_id: watch.user_id,
-      watch_id: watch.id,
-      title: verdict.title,
-      summary: verdict.summary,
-      severity: verdict.severity,
-      category: verdict.category,
-      diff: page.diff?.slice(0, 10_000) ?? null,
-      url_hash: toHex(urlHash),
-      content_hash: contentHash,
-      summary_hash: toHex(summaryHash),
-      audio_path: null,
-      tx_signature: proof?.signature ?? null,
-      errors,
-    });
-    if (error) throw new Error(`saving alert: ${error.message}`);
-
-    await markStatus("alert", nextSnapshot);
-    return { status: "alert", alertId, errors };
+      : await provider("firecrawl", () => scrapePage(url, urlTag(url)));
   } catch (e) {
-    if (e instanceof ProviderUnavailable) {
-      await markStatus(PAUSED_STATUS);
-      return { status: "paused" };
-    }
-    await markStatus(`error: ${errorMessage(e)}`.slice(0, 300));
-    return { status: "error", error: errorMessage(e) };
+    await fail(watches, e);
+    return results;
   }
+
+  // What the agent analysed: the full page, or the monitor's diff.
+  const analysed = monitorDiff ?? page.markdown;
+  const contentHash = toHex(sha256(analysed));
+  // After a monitor alert we have no full-page snapshot, so the next manual
+  // check starts a fresh baseline instead of re-alerting on the same change.
+  const nextSnapshot = monitorDiff ? null : contentHash;
+
+  let changed = watches;
+  if (!monitorDiff) {
+    const baseline = watches.filter((w) => !w.last_content_hash);
+    // Firecrawl saw no change since the last scrape of this URL: anyone still
+    // on an older snapshot (e.g. a watch turned back on) just catches up.
+    const unchanged = watches.filter(
+      (w) => w.last_content_hash && (w.last_content_hash === contentHash || page.changeStatus === "same"),
+    );
+    changed = watches.filter((w) => !baseline.includes(w) && !unchanged.includes(w));
+    if (baseline.length) await mark(baseline, { status: "baseline" }, "baseline", contentHash);
+    if (unchanged.length) await mark(unchanged, { status: "unchanged" }, "unchanged", contentHash);
+  }
+  if (changed.length === 0) return results;
+
+  // Same page, same change: one verdict and one proof per language.
+  const { data: profiles } = await db
+    .from("profiles")
+    .select("user_id, language")
+    .in(
+      "user_id",
+      changed.map((w) => w.user_id),
+    );
+  const languageOf = (w: Watch): LanguageCode => {
+    const code = profiles?.find((p) => p.user_id === w.user_id)?.language ?? "en";
+    return isLanguageCode(code) ? code : "en";
+  };
+  const byLanguage = new Map<LanguageCode, Watch[]>();
+  for (const w of changed) {
+    const code = languageOf(w);
+    byLanguage.set(code, [...(byLanguage.get(code) ?? []), w]);
+  }
+
+  for (const [language, group] of byLanguage) {
+    try {
+      const verdict = await provider("claude", () =>
+        analyzeChange({
+          url,
+          label: publicLabel(url),
+          diff: page.diff,
+          markdown: page.markdown,
+          language: LANGUAGES[language],
+        }),
+      );
+      if (!verdict.is_significant) {
+        await mark(group, { status: "insignificant" }, "insignificant", nextSnapshot);
+        continue;
+      }
+      const alert = await saveAlerts(group, verdict, { url, analysed, contentHash, diff: page.diff });
+      for (const w of group) results.set(w.id, alert(w));
+      await db
+        .from("watches")
+        .update({ last_checked_at: new Date().toISOString(), last_status: "alert", last_content_hash: nextSnapshot })
+        .in(
+          "id",
+          group.map((w) => w.id),
+        );
+    } catch (e) {
+      await fail(group, e);
+    }
+  }
+  return results;
+}
+
+/** Result for one watch (e.g. "Check now"). Prefer checkUrl with every watcher of the URL. */
+export async function checkWatch(watch: Watch, monitorDiff?: string): Promise<CheckResult> {
+  return (await checkUrl([watch], monitorDiff)).get(watch.id)!;
+}
+
+/** Proves the verdict on-chain once, then saves one alert per watcher. */
+async function saveAlerts(
+  group: Watch[],
+  verdict: Verdict,
+  change: { url: string; analysed: string; contentHash: string; diff: string | undefined },
+): Promise<(w: Watch) => CheckResult> {
+  const urlHash = sha256(change.url);
+  const summaryHash = sha256(verdict.summary);
+
+  const errors: string[] = [];
+  const proof = await logAlertOnchain({
+    urlHash,
+    contentHash: sha256(change.analysed),
+    summaryHash,
+    severity: verdict.severity,
+    category: verdict.category,
+  }).catch((e: unknown) => {
+    errors.push(`solana: ${errorMessage(e)}`);
+    return null;
+  });
+
+  const rows = group.map((w) => ({
+    id: crypto.randomUUID(),
+    user_id: w.user_id,
+    watch_id: w.id,
+    title: verdict.title,
+    summary: verdict.summary,
+    severity: verdict.severity,
+    category: verdict.category,
+    diff: change.diff?.slice(0, 10_000) ?? null,
+    url_hash: toHex(urlHash),
+    content_hash: change.contentHash,
+    summary_hash: toHex(summaryHash),
+    audio_path: null,
+    tx_signature: proof?.signature ?? null,
+    errors,
+  }));
+  const { error } = await createSupabaseAdmin().from("alerts").insert(rows);
+  if (error) throw new Error(`saving alert: ${error.message}`);
+  const alertIds = new Map(rows.map((r) => [r.watch_id, r.id]));
+  return (w) => ({ status: "alert", alertId: alertIds.get(w.id)!, errors });
 }

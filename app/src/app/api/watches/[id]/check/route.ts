@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
-import { checkWatch, type Watch } from "@/lib/pipeline";
+import { checkUrl, type Watch } from "@/lib/pipeline";
+import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
 export const maxDuration = 120;
 
 const COOLDOWN_MS = 15_000;
 
-/** "Check now" button: runs the agent on one watch owned by the signed-in user. */
+/**
+ * "Check now" button on a watch owned by the signed-in user. The page is
+ * scraped once for everyone watching it, so their snapshots stay in step
+ * with the shared Firecrawl change tracking.
+ */
 export async function POST(_request: Request, ctx: RouteContext<"/api/watches/[id]/check">) {
   const { id } = await ctx.params;
   const supabase = await createSupabaseServer();
@@ -31,5 +36,13 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/watches/[i
     );
   }
 
-  return NextResponse.json(await checkWatch(watch as Watch));
+  // Admin read: the other watchers' rows are not visible to this user.
+  const { data: others } = await createSupabaseAdmin()
+    .from("watches")
+    .select("id, user_id, url, label, last_content_hash")
+    .eq("url", watch.url)
+    .eq("active", true)
+    .neq("id", watch.id);
+  const results = await checkUrl([watch as Watch, ...((others ?? []) as Watch[])]);
+  return NextResponse.json(results.get(watch.id));
 }

@@ -49,17 +49,17 @@ To follow real protocols, open **Suggested official Solana sources** and add Sol
 <sub>Editable source: [`docs/solwatch-workflow.excalidraw`](docs/solwatch-workflow.excalidraw) (open it on excalidraw.com).</sub>
 
 1. **Watch.** A user adds official protocol pages (blog, announcements, governance forum), by URL or from a list of suggested official Solana sources.
-2. **Detect.** Each watched page gets its own **Firecrawl Monitor** (scheduled re-scrape). When the page changes, Firecrawl calls `/api/webhooks/firecrawl` (HMAC-signed `monitor.page` event) and the agent runs right away. "Check now" and a daily cron use Firecrawl scrape with change tracking as a fallback.
-3. **Judge.** Claude reads the diff, ignores cosmetic noise, and writes a short alert meant to be heard, with a conservative severity: *critical* only when funds or access are at risk or action is needed within about 24 hours, *notable* for governance votes, parameter changes and launches, *info* for the rest. Page content is treated as untrusted data: the prompt tells Claude to report instructions found in a page, never follow them.
+2. **Detect.** Each watched URL gets one **Firecrawl Monitor** (scheduled re-scrape), shared by everyone watching it. When the page changes, Firecrawl calls `/api/webhooks/firecrawl` (HMAC-signed `monitor.page` event) and the agent runs right away. "Check now" and a daily cron use Firecrawl scrape with change tracking as a fallback. Every path checks a URL once for all its watchers: one scrape, then one Claude verdict and one on-chain proof per language, and one alert per user.
+3. **Judge.** Claude reads the diff (it sees the page's public name, never a user's own label), ignores cosmetic noise, and writes a short alert meant to be heard, with a conservative severity: *critical* only when funds or access are at risk or action is needed within about 24 hours, *notable* for governance votes, parameter changes and launches, *info* for the rest. Page content is treated as untrusted data: the prompt tells Claude to report instructions found in a page, never follow them.
 4. **Speak.** ElevenLabs turns the alert into audio in the user's language (12 languages), stored privately in Supabase Storage. The voice is generated on first listen (play button, or right away when "Read new alerts aloud" is on), so only alerts someone hears cost ElevenLabs credits, and an exhausted quota never leaves an alert without a voice for good: pressing play again later generates it. Alerts with identical text share one generated file. In the dashboard each alert starts with a jingle that tells the severity by ear (three sounds generated with ElevenLabs Sound Effects, see `app/scripts/jingles.mts`).
-5. **Prove.** The agent wallet calls the SolWatch Anchor program, which stores the hashes in a new Alert PDA with the on-chain clock time.
+5. **Prove.** The agent wallet calls the SolWatch Anchor program, which emits the hashes in an `AlertRecorded` event with the on-chain clock time. The transaction signature is the proof; it costs only the 5,000-lamport fee.
 6. **Ask.** A voice analyst built on ElevenAgents (Claude Haiku + the same voice) answers questions such as "any critical alerts this week?". It receives only the signed-in user's alerts, read with their session under RLS, and speaks in their language. It hangs up by itself when the user says stop or goodbye, or after 20 seconds of silence. Config: `app/scripts/agent.mts`.
-7. **Verify.** Anyone can open `/proof/<alert PDA>`: the page reads the account directly from Solana and re-hashes the alert text in the browser to show it was not altered.
+7. **Verify.** Anyone can open `/proof/<transaction signature>`: the page reads the transaction directly from Solana and re-hashes the alert text in the browser to show it was not altered. Alerts logged before 2026-12-10 have their own Alert account and keep working at `/proof/<alert PDA>`.
 8. **Sell to other agents.** Other AI agents can buy the verified alert feed per call with [x402](https://www.x402.org) payments in USDC on Solana (see below).
 
 ## Pay-per-call feed for AI agents (x402)
 
-`GET /api/x402/alerts` serves the latest verified alerts as JSON: title, summary, severity, category, source, the three hashes and the on-chain proof (Alert PDA, transaction, verify link). No account and no API key: each call costs **0.001 USDC on Solana devnet**, paid with the x402 protocol.
+`GET /api/x402/alerts` serves the latest verified alerts as JSON: title, summary, severity, category, source, the three hashes and the on-chain proof (transaction, legacy Alert PDA when there is one, verify link). No account and no API key: each call costs **0.001 USDC on Solana devnet**, paid with the x402 protocol.
 
 1. The agent calls the endpoint and gets `402 Payment Required`, with the price, the USDC mint and the address to pay in the `PAYMENT-REQUIRED` header.
 2. It signs a USDC `TransferChecked` transaction and retries with it in the `PAYMENT-SIGNATURE` header.
@@ -81,7 +81,8 @@ Only alerts about public sources are sold (the suggested official Solana pages a
 Anchor 1.2.2, in [`program/`](program/).
 
 - `init_registry` creates one `Registry` PDA per agent wallet: `["registry", authority]`.
-- `log_alert(url_hash, content_hash, summary_hash, severity, category)` creates an `Alert` PDA at `["alert", registry, alert_count]`, stamps it with `Clock::unix_timestamp`, increments the counters (`alert_count`, `critical_count`) and emits an `AlertLogged` event. Only the registry authority can log alerts; severity must be 1–3 and category 0–6.
+- `record_alert(url_hash, content_hash, summary_hash, severity, category)` increments the counters (`alert_count`, `critical_count`) and emits an `AlertRecorded` event with the hashes, the alert index and `Clock::unix_timestamp`. No account is created, so concurrent alerts cannot collide. Only the registry authority can record alerts; severity must be 1–3 and category 0–6.
+- `log_alert` (legacy, no longer called by the app) stored each alert in an `Alert` PDA at `["alert", registry, alert_count]`. It stays in the program so those accounts remain readable.
 - Only hashes go on-chain: the text stays private, but its integrity can be proven.
 
 The TypeScript client in `app/src/generated/solwatch` is generated from the IDL with [Codama](https://github.com/codama-idl/codama) and used with `@solana/kit` 8 plugin clients (transactions v1).
@@ -144,7 +145,7 @@ GitHub Actions runs lint, typecheck and both test suites on every push (`.github
 - Row Level Security on every table: users only see their own watches, alerts and audio files (private bucket, signed URLs).
 - Firecrawl webhooks are verified with HMAC-SHA256 (`X-Firecrawl-Signature`) before anything runs.
 - The voice agent is private (ElevenAgents auth enabled): the app hands out a short-lived signed URL to signed-in users only.
-- Cost guards: 5 pages per user, one check per page every 15 seconds, 25 live monitors in total.
+- Cost guards: 5 pages per user, one check per page every 15 seconds, 25 monitors in total (one per distinct URL).
 - Only hashes are written on-chain; the agent wallet holds devnet SOL and devnet USDC only.
 - The paid feed exposes only alerts about public sources, never a user's own watch list.
 
