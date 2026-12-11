@@ -28,7 +28,7 @@ async function loadAlerts(): Promise<PublicAlert[] | null> {
     const admin = createSupabaseAdmin();
     const { data, error } = await admin
       .from("alerts")
-      .select("user_id, title, summary, severity, category, created_at, content_hash, tx_signature, alert_pda, watches!inner(url)")
+      .select("user_id, title, summary, severity, category, created_at, published_on, content_hash, tx_signature, alert_pda, watches!inner(url)")
       .in(
         "watches.url",
         SUGGESTED_SOURCES.map((s) => s.url),
@@ -95,6 +95,11 @@ export default async function PublicAlertsPage() {
                 {SEVERITY_LABELS[a.severity] ?? a.severity}
               </span>
               <span className="text-muted">{CATEGORY_LABELS[a.category as Category] ?? a.category}</span>
+              {a.published?.older && (
+                <span className="rounded-full bg-zinc-500/20 px-2 py-0.5 font-medium text-zinc-300">
+                  Older post · {a.published.on}
+                </span>
+              )}
               <time dateTime={a.detectedAt} className="ml-auto text-muted">
                 {new Date(a.detectedAt).toUTCString().replace(" GMT", " UTC")}
               </time>

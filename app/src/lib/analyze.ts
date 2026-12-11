@@ -16,6 +16,12 @@ export const VerdictSchema = z.object({
     .describe("Two or three short sentences meant to be read aloud. No markdown, no URLs, no emoji."),
   severity: z.number().int().min(1).max(3).describe("1 = info, 2 = notable, 3 = critical / act now."),
   category: z.enum(CATEGORIES),
+  published_on: z
+    .string()
+    .nullable()
+    .describe(
+      "Publication date of the main item this alert is about, as YYYY-MM-DD, read from the page or the diff. Null if no date is shown.",
+    ),
 });
 
 export type Verdict = z.infer<typeof VerdictSchema>;
@@ -31,6 +37,8 @@ Severity, be conservative:
 - 2 notable: news users should know about soon but that is not urgent (governance proposals and votes, fee or parameter changes, new pools or tokens, migrations with a deadline beyond a few days, partnerships).
 - 1 info: minor but relevant (roadmaps, recaps, community calls, docs updates).
 When several changes appear in one diff, rate the alert by the most severe one.
+
+Today is {TODAY}. A page can show an item as new to us even though it was published long ago (after a redesign, or when checks were paused). Set published_on to the date the page gives for the item you report. If that date is more than 7 days before today, say so in the first sentence of the summary, with the date (for example: "This post dates from October 1."), and never call it new or recent.
 
 Write the title and the summary in {LANGUAGE}. The summary will be converted to speech: use plain spoken sentences, spell out symbols, keep it under 60 words. Keep protocol and token names as they are.
 
@@ -55,7 +63,7 @@ export async function analyzeChange(input: {
     model: "claude-haiku-5-5",
     max_tokens: 4000,
     output_config: { effort: "low", format: betaZodOutputFormat(VerdictSchema) },
-    system: SYSTEM.replace("{LANGUAGE}", language),
+    system: SYSTEM.replace("{LANGUAGE}", language).replace("{TODAY}", new Date().toISOString().slice(0, 10)),
     messages: [
       {
         role: "user",

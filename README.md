@@ -108,7 +108,7 @@ If you deploy your own copy, update the program ID (`anchor keys sync`), copy th
 
 ### 2. Supabase
 
-1. Create a project, open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/002_profiles.sql`](supabase/002_profiles.sql) and [`supabase/003_monitors.sql`](supabase/003_monitors.sql).
+1. Create a project, open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/002_profiles.sql`](supabase/002_profiles.sql), [`supabase/003_monitors.sql`](supabase/003_monitors.sql) and [`supabase/004_published_on.sql`](supabase/004_published_on.sql).
 2. **Authentication → Sign In / Providers**: enable anonymous sign-ins (the "Try it instantly" button).
 3. **Authentication → URL Configuration**: set the Site URL to your app URL and add `<app URL>/auth/callback` to the redirect URLs. For Vercel preview deployments, also add `https://*-<vercel team>.vercel.app/auth/callback`.
 4. **Authentication → Emails → SMTP Settings**: enable custom SMTP. Supabase's built-in mailer sends only to members of your Supabase team, at most 2 emails per hour, so other people never receive their sign-in link. Any SMTP provider works; the live demo uses the free Brevo plan (`smtp-relay.brevo.com`, port 587, login and SMTP key from Brevo → SMTP & API, a verified sender address). Then raise the email limit in **Authentication → Rate Limits** if needed.

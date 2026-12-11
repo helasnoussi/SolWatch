@@ -2,6 +2,7 @@ import "server-only";
 import { analyzeChange, type Verdict } from "./analyze";
 import { scrapePage } from "./firecrawl";
 import { sha256, toHex } from "./hash";
+import { publicationDate } from "./published";
 import { logAlertOnchain } from "./solana/agent";
 import { LANGUAGES, isLanguageCode, type LanguageCode } from "./languages";
 import { SUGGESTED_SOURCES } from "./suggested-sources";
@@ -204,6 +205,7 @@ async function saveAlerts(
     summary: verdict.summary,
     severity: verdict.severity,
     category: verdict.category,
+    published_on: publicationDate(verdict.published_on),
     diff: change.diff?.slice(0, 10_000) ?? null,
     url_hash: toHex(urlHash),
     content_hash: change.contentHash,
