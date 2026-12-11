@@ -3,10 +3,21 @@
 export const SUGGESTED_SOURCES = [
   { label: "Solana news", url: "https://solana.com/news", kind: "Announcements" },
   { label: "Solana governance forum", url: "https://forum.solana.com/latest", kind: "Governance" },
-  { label: "Jupiter research & DAO", url: "https://www.jupresear.ch/latest", kind: "Governance" },
   { label: "Jito governance forum", url: "https://forum.jito.network/latest", kind: "Governance" },
   { label: "Marinade governance forum", url: "https://forum.marinade.finance/latest", kind: "Governance" },
   { label: "Drift updates", url: "https://www.drift.trade/updates", kind: "Announcements" },
   { label: "Anza blog", url: "https://www.anza.xyz/blog", kind: "Validator client" },
   { label: "Helius blog", url: "https://www.helius.dev/blog", kind: "Infrastructure" },
 ] as const;
+
+/**
+ * Official pages no longer offered: they stopped publishing. Alerts already
+ * anchored about them stay public, under the same label.
+ */
+const RETIRED_SOURCES = [
+  // Archived in 2026 (read-only, now redirects to discuss.jup.ag).
+  { label: "Jupiter research & DAO", url: "https://www.jupresear.ch/latest", kind: "Governance" },
+] as const;
+
+/** Every official page whose alerts may be shown to anyone. */
+export const OFFICIAL_SOURCES = [...SUGGESTED_SOURCES, ...RETIRED_SOURCES];

@@ -5,7 +5,7 @@ import { sha256, toHex } from "./hash";
 import { publicationDate } from "./published";
 import { logAlertOnchain } from "./solana/agent";
 import { LANGUAGES, isLanguageCode, type LanguageCode } from "./languages";
-import { SUGGESTED_SOURCES } from "./suggested-sources";
+import { OFFICIAL_SOURCES } from "./suggested-sources";
 import { createSupabaseAdmin } from "./supabase/admin";
 
 export type Watch = {
@@ -44,7 +44,7 @@ async function provider<T>(name: string, run: () => Promise<T>): Promise<T> {
  * shared by everyone watching the URL, and labels are private.
  */
 export function publicLabel(url: string) {
-  return SUGGESTED_SOURCES.find((s) => s.url === url)?.label ?? new URL(url).hostname;
+  return OFFICIAL_SOURCES.find((s) => s.url === url)?.label ?? new URL(url).hostname;
 }
 
 /** Firecrawl change-tracking tag: one per URL, shared by everyone watching it. */

@@ -1,9 +1,9 @@
 import { proofPath } from "./solana/program";
 import { formatPublished, isOlderPost } from "./published";
-import { SUGGESTED_SOURCES } from "./suggested-sources";
+import { OFFICIAL_SOURCES as SOURCES } from "./suggested-sources";
 
-/** The official pages SolWatch suggests; the fictional demo blog is left out. */
-const OFFICIAL_SOURCES = new Map<string, string>(SUGGESTED_SOURCES.map((s) => [s.url, s.label]));
+/** Official pages, current and retired; the fictional demo blog is left out. */
+const OFFICIAL_SOURCES = new Map<string, string>(SOURCES.map((s) => [s.url, s.label]));
 
 export type PublicAlertRow = {
   title: string;

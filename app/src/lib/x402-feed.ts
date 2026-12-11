@@ -1,7 +1,7 @@
 import { proofPath } from "./solana/program";
-import { SUGGESTED_SOURCES } from "./suggested-sources";
+import { OFFICIAL_SOURCES } from "./suggested-sources";
 
-const PUBLIC_SOURCES = new Set<string>(SUGGESTED_SOURCES.map((s) => s.url));
+const PUBLIC_SOURCES = new Set<string>(OFFICIAL_SOURCES.map((s) => s.url));
 
 /**
  * Only alerts about public sources are sold: the official pages SolWatch suggests

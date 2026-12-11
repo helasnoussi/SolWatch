@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
 import { pickPublicAlerts, type PublicAlert, type PublicAlertRow } from "@/lib/public-alerts";
-import { SUGGESTED_SOURCES } from "@/lib/suggested-sources";
+import { OFFICIAL_SOURCES } from "@/lib/suggested-sources";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 
 /** Rebuilt at most every 5 minutes, so visitors never hit the database directly. */
@@ -31,7 +31,7 @@ async function loadAlerts(): Promise<PublicAlert[] | null> {
       .select("user_id, title, summary, severity, category, created_at, published_on, content_hash, tx_signature, alert_pda, watches!inner(url)")
       .in(
         "watches.url",
-        SUGGESTED_SOURCES.map((s) => s.url),
+        OFFICIAL_SOURCES.map((s) => s.url),
       )
       .not("tx_signature", "is", null)
       .order("created_at", { ascending: false })
