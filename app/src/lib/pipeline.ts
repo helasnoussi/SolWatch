@@ -8,7 +8,7 @@ import { LANGUAGES, isLanguageCode, type LanguageCode } from "./languages";
 import { OFFICIAL_SOURCES } from "./suggested-sources";
 import { createSupabaseAdmin } from "./supabase/admin";
 import { postToChannel } from "./telegram-channel";
-import { fetchNetworkStatus, isNetworkStatus } from "./network-status";
+import { isApiSource, readApiSource } from "./api-sources";
 
 export type Watch = {
   id: string;
@@ -100,12 +100,18 @@ export async function checkUrl(
       ? mark(group, { status: "paused" }, PAUSED_STATUS)
       : mark(group, { status: "error", error: errorMessage(e) }, `error: ${errorMessage(e)}`.slice(0, 300));
 
-  let page: { markdown: string; diff: string | undefined; changeStatus: string | undefined };
+  let page: {
+    markdown: string;
+    diff: string | undefined;
+    changeStatus: string | undefined;
+    /** API sources: saves the state read, once the change was handled. */
+    commit?: () => Promise<void>;
+  };
   try {
     page = monitorDiff
       ? { markdown: "", diff: monitorDiff, changeStatus: "changed" }
-      : isNetworkStatus(url)
-        ? { ...(await provider("status page", () => fetchNetworkStatus(lastCheck(watches)))), changeStatus: undefined }
+      : isApiSource(url)
+        ? { ...(await provider("source API", () => readApiSource(url, lastCheck(watches)))), changeStatus: undefined }
         : await provider("firecrawl", () => scrapePage(url, urlTag(url)));
   } catch (e) {
     await fail(watches, e);
@@ -131,7 +137,10 @@ export async function checkUrl(
     if (baseline.length) await mark(baseline, { status: "baseline" }, "baseline", contentHash);
     if (unchanged.length) await mark(unchanged, { status: "unchanged" }, "unchanged", contentHash);
   }
-  if (changed.length === 0) return results;
+  if (changed.length === 0) {
+    await page.commit?.();
+    return results;
+  }
 
   // Same page, same change: one verdict and one proof per language.
   const { data: profiles } = await db
@@ -151,6 +160,7 @@ export async function checkUrl(
     byLanguage.set(code, [...(byLanguage.get(code) ?? []), w]);
   }
 
+  let failed = false;
   for (const [language, group] of byLanguage) {
     try {
       const verdict = await provider("claude", () =>
@@ -192,9 +202,12 @@ export async function checkUrl(
           group.map((w) => w.id),
         );
     } catch (e) {
+      failed = true;
       await fail(group, e);
     }
   }
+  // A failed verdict is retried next time against the same reference.
+  if (!failed) await page.commit?.();
   return results;
 }
 

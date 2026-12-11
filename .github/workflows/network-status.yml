@@ -1,7 +1,8 @@
-name: Network status check
+name: API sources check
 
-# Solana's status page is read through its free API every 10 minutes, so an
-# outage alert lands within minutes (Vercel Hobby crons run once a day).
+# Sources read through a free API (Solana's status page, Anza's feature gate
+# schedule) are checked every 10 minutes, so an outage or a mainnet activation
+# alert lands within minutes (Vercel Hobby crons run once a day).
 # GitHub may delay scheduled runs by a few minutes under load.
 on:
   schedule:
@@ -15,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Check status.solana.com
+      - name: Check API sources
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
