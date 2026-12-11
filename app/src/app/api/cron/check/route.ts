@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
 
   const { data: watches, error } = await createSupabaseAdmin()
     .from("watches")
-    .select("id, user_id, url, label, last_content_hash")
+    .select("id, user_id, url, label, last_content_hash, last_checked_at")
     .eq("active", true)
     .order("last_checked_at", { ascending: true, nullsFirst: true });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

@@ -2,6 +2,7 @@
 // offered as one-click watches in the dashboard.
 export const SUGGESTED_SOURCES = [
   { label: "Solana news", url: "https://solana.com/news", kind: "Announcements" },
+  { label: "Solana network status", url: "https://status.solana.com", kind: "Outages & incidents" },
   { label: "Solana governance forum", url: "https://forum.solana.com/latest", kind: "Governance" },
   { label: "Jito governance forum", url: "https://forum.jito.network/latest", kind: "Governance" },
   { label: "Marinade governance forum", url: "https://forum.marinade.finance/latest", kind: "Governance" },

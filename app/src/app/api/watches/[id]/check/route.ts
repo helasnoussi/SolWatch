@@ -39,7 +39,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/watches/[i
   // Admin read: the other watchers' rows are not visible to this user.
   const { data: others } = await createSupabaseAdmin()
     .from("watches")
-    .select("id, user_id, url, label, last_content_hash")
+    .select("id, user_id, url, label, last_content_hash, last_checked_at")
     .eq("url", watch.url)
     .eq("active", true)
     .neq("id", watch.id);

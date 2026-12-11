@@ -1,0 +1,23 @@
+name: Network status check
+
+# Solana's status page is read through its free API every 10 minutes, so an
+# outage alert lands within minutes (Vercel Hobby crons run once a day).
+# GitHub may delay scheduled runs by a few minutes under load.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check status.solana.com
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --max-time 120 -H "Authorization: Bearer $CRON_SECRET" \
+            https://sol-watch-phi.vercel.app/api/status-check
