@@ -89,7 +89,7 @@ The TypeScript client in `app/src/generated/solwatch` is generated from the IDL 
 
 ## Stack
 
-Next.js 16 · Supabase (Auth incl. anonymous guests, Postgres + RLS, Realtime, Storage) · Firecrawl · Claude (Anthropic API) · ElevenLabs (TTS, Sound Effects, ElevenAgents) · Anchor / Rust · @solana/kit · Codama · x402 (USDC payments) · LiteSVM · Vercel.
+Next.js 16 · Supabase (Auth incl. anonymous guests, Postgres + RLS, Realtime, Storage) · Firecrawl · Claude (Anthropic API) · ElevenLabs (TTS, Sound Effects, ElevenAgents) · Anchor / Rust · @solana/kit · Codama · x402 (USDC payments) · LiteSVM · Vercel (hosting, Cron, Web Analytics).
 
 ## Run it locally
 
@@ -165,6 +165,7 @@ printf '%s' "$(openssl rand -hex 32)" | npx vercel env add CRON_SECRET productio
 - Cost guards: 5 pages per user, one check per page every 15 seconds, 25 monitors in total (one per distinct URL, `FIRECRAWL_MAX_MONITORS`), each re-scraped every 12 hours, and no monitor left running for a page nobody actively watches.
 - Only hashes are written on-chain; the agent wallet holds devnet SOL and devnet USDC only.
 - The paid feed exposes only alerts about public sources, never a user's own watch list.
+- Vercel Web Analytics counts page views without cookies, and query strings are stripped before sending (`app/src/app/analytics.tsx`).
 
 ## License
 
