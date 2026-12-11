@@ -8,6 +8,7 @@ import { LANGUAGES, isLanguageCode, type LanguageCode } from "./languages";
 import { OFFICIAL_SOURCES } from "./suggested-sources";
 import { createSupabaseAdmin } from "./supabase/admin";
 import { postToChannel } from "./telegram-channel";
+import { fetchNetworkStatus, isNetworkStatus } from "./network-status";
 
 export type Watch = {
   id: string;
@@ -15,6 +16,7 @@ export type Watch = {
   url: string;
   label: string;
   last_content_hash: string | null;
+  last_checked_at?: string | null;
 };
 
 export type CheckResult =
@@ -46,6 +48,12 @@ async function provider<T>(name: string, run: () => Promise<T>): Promise<T> {
  */
 export function publicLabel(url: string) {
   return OFFICIAL_SOURCES.find((s) => s.url === url)?.label ?? new URL(url).hostname;
+}
+
+/** Oldest last check among watchers: updates after it are new to someone. */
+function lastCheck(watches: Watch[]): string | null {
+  const times = watches.map((w) => w.last_checked_at ?? null);
+  return times.includes(null) ? null : (times as string[]).sort()[0];
 }
 
 /** Firecrawl change-tracking tag: one per URL, shared by everyone watching it. */
@@ -96,7 +104,9 @@ export async function checkUrl(
   try {
     page = monitorDiff
       ? { markdown: "", diff: monitorDiff, changeStatus: "changed" }
-      : await provider("firecrawl", () => scrapePage(url, urlTag(url)));
+      : isNetworkStatus(url)
+        ? { ...(await provider("status page", () => fetchNetworkStatus(lastCheck(watches)))), changeStatus: undefined }
+        : await provider("firecrawl", () => scrapePage(url, urlTag(url)));
   } catch (e) {
     await fail(watches, e);
     return results;

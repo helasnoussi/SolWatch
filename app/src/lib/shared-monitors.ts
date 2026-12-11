@@ -9,6 +9,7 @@ import {
   setWatchMonitorSchedule,
   type Monitor,
 } from "./monitors";
+import { isNetworkStatus } from "./network-status";
 import { createSupabaseAdmin } from "./supabase/admin";
 import { groupByUrl } from "./watch-groups";
 
@@ -22,6 +23,8 @@ import { groupByUrl } from "./watch-groups";
  * the daily cron).
  */
 export async function attachMonitor(watch: { id: string; url: string }, appUrl: string) {
+  // Read through its free API by /api/status-check, never scraped.
+  if (isNetworkStatus(watch.url)) return;
   try {
     const admin = createSupabaseAdmin();
     const { data: rows } = await admin

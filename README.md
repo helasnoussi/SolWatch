@@ -40,7 +40,7 @@ Live demo: **https://sol-watch-phi.vercel.app** · Latest alerts, no sign-in: [/
 6. Pick a language in **Alert language**, then press 🎙 **Ask SolWatch out loud** and ask "any critical alerts?". Headphones help. In a noisy room, press **✓ Done talking** after your question (or type it): voices around you can keep the agent waiting for the end of your sentence. Say "stop" or "bye" to end the call.
 7. Run `curl -i https://sol-watch-phi.vercel.app/api/x402/alerts` to see the `402 Payment Required` terms other AI agents pay to read the verified feed (see [x402](#pay-per-call-feed-for-ai-agents-x402)).
 
-To follow real protocols, open **Suggested official Solana sources** and add Solana news, the Solana, Jito or Marinade governance forums, Drift, Anza or Helius in one click (up to 5 pages per user).
+To follow real protocols, open **Suggested official Solana sources** and add Solana news, Solana network status, the Solana, Jito or Marinade governance forums, Drift, Anza or Helius in one click (up to 5 pages per user).
 
 ## How it works
 
@@ -49,7 +49,7 @@ To follow real protocols, open **Suggested official Solana sources** and add Sol
 <sub>Editable source: [`docs/solwatch-workflow.excalidraw`](docs/solwatch-workflow.excalidraw) (open it on excalidraw.com).</sub>
 
 1. **Watch.** A user adds official protocol pages (blog, announcements, governance forum), by URL or from a list of suggested official Solana sources.
-2. **Detect.** Each watched URL gets one **Firecrawl Monitor** (a re-scrape every 12 hours by default, `FIRECRAWL_MONITOR_SCHEDULE`), shared by everyone watching it. When the page changes, Firecrawl calls `/api/webhooks/firecrawl` (HMAC-signed `monitor.page` event) and the agent runs right away. "Check now" and a daily cron use Firecrawl scrape with change tracking as a fallback. The same cron keeps the monitors in line with the watches: it deletes monitors nobody watches any more, pauses those whose watches are all off, and moves every monitor to the configured schedule. Every path checks a URL once for all its watchers: one scrape, then one Claude verdict and one on-chain proof per language, and one alert per user.
+2. **Detect.** Each watched URL gets one **Firecrawl Monitor** (a re-scrape every 12 hours by default, `FIRECRAWL_MONITOR_SCHEDULE`), shared by everyone watching it. When the page changes, Firecrawl calls `/api/webhooks/firecrawl` (HMAC-signed `monitor.page` event) and the agent runs right away. "Check now" and a daily cron use Firecrawl scrape with change tracking as a fallback. The same cron keeps the monitors in line with the watches: it deletes monitors nobody watches any more, pauses those whose watches are all off, and moves every monitor to the configured schedule. Solana's status page (`status.solana.com`) is the exception: it is read through its free public API instead of Firecrawl, every 10 minutes (`/api/status-check`, called by a GitHub Actions schedule, see `.github/workflows/network-status.yml`), so an outage alert lands within minutes at no scraping cost. Every path checks a URL once for all its watchers: one scrape, then one Claude verdict and one on-chain proof per language, and one alert per user.
 3. **Judge.** Claude reads the diff (it sees the page's public name, never a user's own label), ignores cosmetic noise, and writes a short alert meant to be heard, with a conservative severity: *critical* only when funds or access are at risk or action is needed within about 24 hours, *notable* for governance votes, parameter changes and launches, *info* for the rest. Page content is treated as untrusted data: the prompt tells Claude to report instructions found in a page, never follow them.
 4. **Speak.** ElevenLabs turns the alert into audio in the user's language (12 languages), stored privately in Supabase Storage. The voice is generated on first listen (play button, or right away when "Read new alerts aloud" is on), so only alerts someone hears cost ElevenLabs credits, and an exhausted quota never leaves an alert without a voice for good: pressing play again later generates it. Alerts with identical text share one generated file. In the dashboard each alert starts with a jingle that tells the severity by ear (three sounds generated with ElevenLabs Sound Effects, see `app/scripts/jingles.mts`).
 5. **Prove.** The agent wallet calls the SolWatch Anchor program, which emits the hashes in an `AlertRecorded` event with the on-chain clock time. The transaction signature is the proof; it costs only the 5,000-lamport fee.
@@ -156,14 +156,14 @@ Add the variables of `app/.env.example` in **Settings → Environment Variables*
 printf '%s' "$(openssl rand -hex 32)" | npx vercel env add CRON_SECRET production
 ```
 
-`app/vercel.json` runs `/api/cron/check` every day at 08:00 UTC. To run it by hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://<your app>/api/cron/check`.
+`app/vercel.json` runs `/api/cron/check` every day at 08:00 UTC. For the 10-minute network status check, add the same secret to the GitHub repository (`gh secret set CRON_SECRET`); the workflow calls the production URL, change it in `.github/workflows/network-status.yml` for your own deployment. To run it by hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://<your app>/api/cron/check`.
 
 ## Security notes
 
 - Row Level Security on every table: users only see their own watches, alerts and audio files (private bucket, signed URLs).
 - Firecrawl webhooks are verified with HMAC-SHA256 (`X-Firecrawl-Signature`) before anything runs.
 - The voice agent is private (ElevenAgents auth enabled): the app hands out a short-lived signed URL to signed-in users only.
-- Cost guards: 5 pages per user, one check per page every 15 seconds, 25 monitors in total (one per distinct URL, `FIRECRAWL_MAX_MONITORS`), each re-scraped every 12 hours, and no monitor left running for a page nobody actively watches.
+- Cost guards: 5 pages per user, one check per page every 15 seconds, 25 monitors in total (one per distinct URL, `FIRECRAWL_MAX_MONITORS`), each re-scraped every 12 hours, and no monitor left running for a page nobody actively watches. The network status page never gets a monitor.
 - Only hashes are written on-chain; the agent wallet holds devnet SOL and devnet USDC only.
 - The paid feed exposes only alerts about public sources, never a user's own watch list. The public `/alerts` page and proof pages show only alerts about the official sources SolWatch suggests (not the demo blog), with no information about who watches them.
 - The Telegram channel follows the same rule as `/alerts`: only alerts about current official sources, never a user's own pages or the demo blog. The bot only posts; it reads no messages.
