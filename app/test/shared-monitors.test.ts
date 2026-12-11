@@ -72,11 +72,36 @@ describe("monitor cleanup against what Firecrawl really runs", () => {
       watches,
       NOW,
     );
-    expect(plan).toEqual({ remove: [], status: [] });
+    expect(plan).toEqual({ remove: [], status: [], reschedule: [] });
   });
 
   it("spares a just-created monitor whose watch row is not updated yet", () => {
     const plan = planMonitorCleanup([{ id: "new", status: "active", createdAt: "2026-12-10T11:58:00Z" }], watches, NOW);
     expect(plan.remove).toEqual([]);
+  });
+
+  it("moves monitors still on an old schedule to the current one", () => {
+    const plan = planMonitorCleanup(
+      [
+        { id: "kept-active", status: "active", createdAt: OLD, schedule: { text: "every 6 hours" } },
+        { id: "kept-idle", status: "paused", createdAt: OLD, schedule: { text: "every 12 hours" } },
+        { id: "orphan", status: "active", createdAt: OLD, schedule: { text: "every 6 hours" } },
+        { id: "gone", status: "deleted", createdAt: OLD, schedule: { text: "every 6 hours" } },
+      ],
+      watches,
+      NOW,
+      "every 12 hours",
+    );
+    expect(plan.reschedule).toEqual(["kept-active"]);
+    expect(plan.remove).toEqual(["orphan"]);
+  });
+
+  it("leaves schedules alone when no schedule is given", () => {
+    const plan = planMonitorCleanup(
+      [{ id: "kept-active", status: "active", createdAt: OLD, schedule: { text: "every 6 hours" } }],
+      watches,
+      NOW,
+    );
+    expect(plan.reschedule).toEqual([]);
   });
 });
