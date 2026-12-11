@@ -9,8 +9,12 @@ const NAME_PREFIX = "SolWatch · ";
 let client: Firecrawl | undefined;
 const firecrawl = () => (client ??= new Firecrawl({ apiKey: process.env.FIRECRAWL_API_KEY }));
 
-/** How often Firecrawl re-checks each watched page. Each check costs one scrape credit. */
-export const MONITOR_SCHEDULE = process.env.FIRECRAWL_MONITOR_SCHEDULE || "every 6 hours";
+/**
+ * How often Firecrawl re-checks each watched page. Each check costs one scrape
+ * credit: 10 URLs every 12 hours is ~600 credits a month, within Firecrawl's
+ * free 1,000. The daily cron moves existing monitors to a changed schedule.
+ */
+export const MONITOR_SCHEDULE = process.env.FIRECRAWL_MONITOR_SCHEDULE || "every 12 hours";
 
 /** Upper bound on monitors (one per distinct URL), to protect the credit balance. */
 export const MAX_LIVE_MONITORS = Number(process.env.FIRECRAWL_MAX_MONITORS || 25);
