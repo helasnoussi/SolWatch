@@ -44,6 +44,11 @@ export async function setWatchMonitorActive(monitorId: string, active: boolean) 
   await firecrawl().updateMonitor(monitorId, { status: active ? "active" : "paused" });
 }
 
+/** Applies MONITOR_SCHEDULE to a monitor created with another schedule. */
+export async function setWatchMonitorSchedule(monitorId: string) {
+  await firecrawl().updateMonitor(monitorId, { schedule: { text: MONITOR_SCHEDULE } });
+}
+
 export async function deleteWatchMonitor(monitorId: string) {
   await firecrawl().deleteMonitor(monitorId);
 }

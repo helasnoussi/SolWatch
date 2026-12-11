@@ -4,7 +4,9 @@ import {
   deleteWatchMonitor,
   listSolWatchMonitors,
   MAX_LIVE_MONITORS,
+  MONITOR_SCHEDULE,
   setWatchMonitorActive,
+  setWatchMonitorSchedule,
   type Monitor,
 } from "./monitors";
 import { createSupabaseAdmin } from "./supabase/admin";
@@ -71,7 +73,9 @@ export function planMonitorAssignments(watches: MonitorWatch[]) {
   return assign;
 }
 
-export type ListedMonitor = Pick<Monitor, "id" | "status" | "createdAt">;
+export type ListedMonitor = Pick<Monitor, "id" | "status" | "createdAt"> & {
+  schedule?: Pick<Monitor["schedule"], "text">;
+};
 
 /** Monitors this young are left alone: their watch row may not point at them yet. */
 const GRACE_MS = 10 * 60_000;
@@ -80,11 +84,18 @@ const GRACE_MS = 10 * 60_000;
  * Pure: Firecrawl calls that make the live monitors match the watches.
  * `monitors` are SolWatch's monitors as listed by Firecrawl; `watches` are
  * every watch after the assignments above. A monitor no watch points at is
- * deleted; a referenced one runs iff one of its watches is active.
+ * deleted; a referenced one runs iff one of its watches is active, and is
+ * moved to `schedule` (when given) if it was created with another one.
  */
-export function planMonitorCleanup(monitors: ListedMonitor[], watches: MonitorWatch[], now: number) {
+export function planMonitorCleanup(
+  monitors: ListedMonitor[],
+  watches: MonitorWatch[],
+  now: number,
+  schedule?: string,
+) {
   const remove: string[] = [];
   const status: { monitorId: string; active: boolean }[] = [];
+  const reschedule: string[] = [];
   for (const m of monitors) {
     if (m.status === "deleted") continue;
     const users = watches.filter((w) => w.firecrawl_monitor_id === m.id);
@@ -94,13 +105,15 @@ export function planMonitorCleanup(monitors: ListedMonitor[], watches: MonitorWa
     }
     const active = users.some((w) => w.active);
     if (active !== (m.status === "active")) status.push({ monitorId: m.id, active });
+    if (schedule && m.schedule?.text !== schedule) reschedule.push(m.id);
   }
-  return { remove, status };
+  return { remove, status, reschedule };
 }
 
 /**
  * Idempotent, run by the daily cron: one monitor per URL, no orphan monitor
- * spending credits, each monitor active iff someone actively watches its URL.
+ * spending credits, each monitor active iff someone actively watches its URL,
+ * every monitor on the current FIRECRAWL_MONITOR_SCHEDULE.
  * What fails (credits, rate limit) is simply retried on the next run.
  */
 export async function reconcileMonitors() {
@@ -119,7 +132,7 @@ export async function reconcileMonitors() {
     for (const w of watches) if (watchIds.includes(w.id)) w.firecrawl_monitor_id = monitorId;
   }
 
-  const plan = planMonitorCleanup(monitors, watches, Date.now());
+  const plan = planMonitorCleanup(monitors, watches, Date.now(), MONITOR_SCHEDULE);
   const failures: string[] = [];
   let deleted = 0;
   for (const id of plan.remove) {
@@ -133,12 +146,20 @@ export async function reconcileMonitors() {
       failures.push(`${active ? "resume" : "pause"} ${monitorId}: ${String(e)}`.slice(0, 200)),
     );
   }
+  let rescheduled = 0;
+  for (const id of plan.reschedule) {
+    await setWatchMonitorSchedule(id).then(
+      () => rescheduled++,
+      (e: unknown) => failures.push(`reschedule ${id}: ${String(e)}`.slice(0, 200)),
+    );
+  }
   if (failures.length) console.error("Monitor reconcile failures:", failures);
   return {
     monitors: monitors.filter((m) => m.status !== "deleted").length - deleted,
     reassigned: assign.reduce((n, a) => n + a.watchIds.length, 0),
     deleted,
     statusChanges: plan.status.length,
+    rescheduled,
     failures,
   };
 }
