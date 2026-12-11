@@ -85,3 +85,13 @@ describe("public alerts page", () => {
     );
   });
 });
+
+describe("retired official sources", () => {
+  it("are no longer suggested, but their past alerts stay public", async () => {
+    const { SUGGESTED_SOURCES } = await import("@/lib/suggested-sources");
+    const jupiter: string = "https://www.jupresear.ch/latest";
+    expect(SUGGESTED_SOURCES.some((s) => (s.url as string) === jupiter)).toBe(false);
+    const [a] = pickPublicAlerts([row({ source: jupiter })], 10);
+    expect(a.source.label).toBe("Jupiter research & DAO");
+  });
+});
