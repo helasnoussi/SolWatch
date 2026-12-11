@@ -30,9 +30,14 @@ export default function Home() {
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 py-8">
       <header className="flex items-center justify-between">
         <Logo />
-        <Link href="/login" className="rounded-full border border-border px-4 py-1.5 text-sm hover:border-sol-purple">
-          Sign in
-        </Link>
+        <nav className="flex items-center gap-4 text-sm">
+          <Link href="/alerts" className="text-muted hover:text-foreground">
+            Latest alerts
+          </Link>
+          <Link href="/login" className="rounded-full border border-border px-4 py-1.5 hover:border-sol-purple">
+            Sign in
+          </Link>
+        </nav>
       </header>
 
       <section className="py-20 text-center sm:py-28">
