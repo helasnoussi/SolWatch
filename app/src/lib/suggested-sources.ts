@@ -27,3 +27,13 @@ const RETIRED_SOURCES = [
 
 /** Every official page whose alerts may be shown to anyone. */
 export const OFFICIAL_SOURCES = [...SUGGESTED_SOURCES, ...RETIRED_SOURCES];
+
+/**
+ * A pasted URL, matched to an official source when it is one (ignoring a
+ * trailing slash), so it gets that source's name and its API reading instead
+ * of a Firecrawl scrape. Other pages are named after their host.
+ */
+export function pastedSource(url: string): { url: string; label: string } {
+  const official = OFFICIAL_SOURCES.find((s) => s.url === url.replace(/\/+$/, ""));
+  return official ? { url: official.url, label: official.label } : { url, label: new URL(url).hostname };
+}

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isLanguageCode } from "@/lib/languages";
-import { SUGGESTED_SOURCES } from "@/lib/suggested-sources";
+import { SUGGESTED_SOURCES, pastedSource } from "@/lib/suggested-sources";
 import { runWatchMonitor } from "@/lib/monitors";
 import { attachMonitor as attachSharedMonitor, syncMonitor } from "@/lib/shared-monitors";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
@@ -29,9 +29,11 @@ async function attachMonitor(watch: { id: string; url: string }) {
 }
 
 export async function addWatch(formData: FormData) {
-  const url = String(formData.get("url") ?? "").trim();
-  const label = String(formData.get("label") ?? "").trim() || new URL(url).hostname;
-  if (!/^https?:\/\//i.test(url)) return;
+  const pasted = String(formData.get("url") ?? "").trim();
+  if (!/^https?:\/\/\S+$/i.test(pasted) || !URL.canParse(pasted)) return;
+  const source = pastedSource(pasted);
+  const url = source.url;
+  const label = String(formData.get("label") ?? "").trim() || source.label;
   const supabase = await createSupabaseServer();
   if (!(await hasRoomForWatch(supabase))) return;
   const { data: watch } = await supabase.from("watches").insert({ url, label }).select("id, url, label").single();
