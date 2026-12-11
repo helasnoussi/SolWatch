@@ -26,7 +26,7 @@ Built for the Dev3pack Global Hackathon (co-hosted by Solana).
 
 Demo video (3 min): **https://youtu.be/41CU_LndGtM**
 
-Follow the build: **[@SolWatchApp on X](https://x.com/SolWatchApp)**
+Follow the build: **[@SolWatchApp on X](https://x.com/SolWatchApp)** · Alerts on Telegram: **[t.me/SolWatchAlerts](https://t.me/SolWatchAlerts)**
 
 Live demo: **https://sol-watch-phi.vercel.app** · Latest alerts, no sign-in: [/alerts](https://sol-watch-phi.vercel.app/alerts) · On-chain proof example: [/proof/DGH4NSii…](https://sol-watch-phi.vercel.app/proof/DGH4NSiiXdZba8KyheXNThzZWu7VzUqjiBtBxaV4TG8s) · x402 payment example: [tx 4fzVKm…](https://explorer.solana.com/tx/4fzVKm4coPa8AwTMhB4jQ6ixirg18uFY85VRcai31QBT8U2aQXWtkEcsktAgDeo5DkSzAKGCbkAPbFADM4Xe38q5?cluster=devnet)
 
@@ -55,7 +55,8 @@ To follow real protocols, open **Suggested official Solana sources** and add Sol
 5. **Prove.** The agent wallet calls the SolWatch Anchor program, which emits the hashes in an `AlertRecorded` event with the on-chain clock time. The transaction signature is the proof; it costs only the 5,000-lamport fee.
 6. **Ask.** A voice analyst built on ElevenAgents (Claude Haiku + the same voice) answers questions such as "any critical alerts this week?". It receives only the signed-in user's alerts, read with their session under RLS, and speaks in their language. It hangs up by itself when the user says stop or goodbye, or after 20 seconds of silence. Config: `app/scripts/agent.mts`.
 7. **Verify.** Anyone can open `/proof/<transaction signature>`: the page reads the transaction directly from Solana and re-hashes the alert text in the browser to show it was not altered. Alerts about the official sources are public: [`/alerts`](https://sol-watch-phi.vercel.app/alerts) lists the latest ones, and their proof pages show the alert text, so a shared proof link says what it proves. Alerts logged before 2026-12-10 have their own Alert account and keep working at `/proof/<alert PDA>`.
-8. **Sell to other agents.** Other AI agents can buy the verified alert feed per call with [x402](https://www.x402.org) payments in USDC on Solana (see below).
+8. **Broadcast.** New English alerts about the official sources are also posted to the public Telegram channel [@SolWatchAlerts](https://t.me/SolWatchAlerts), with the source and the proof link. Alerts about an item published more than 7 days earlier are not posted, so a page that resurfaces old posts does not flood the channel. The channel is optional: without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHANNEL`, nothing is sent, and a Telegram outage never blocks an alert (`app/src/lib/telegram-channel.ts`).
+9. **Sell to other agents.** Other AI agents can buy the verified alert feed per call with [x402](https://www.x402.org) payments in USDC on Solana (see below).
 
 ## Pay-per-call feed for AI agents (x402)
 
@@ -89,7 +90,7 @@ The TypeScript client in `app/src/generated/solwatch` is generated from the IDL 
 
 ## Stack
 
-Next.js 16 · Supabase (Auth incl. anonymous guests, Postgres + RLS, Realtime, Storage) · Firecrawl · Claude (Anthropic API) · ElevenLabs (TTS, Sound Effects, ElevenAgents) · Anchor / Rust · @solana/kit · Codama · x402 (USDC payments) · LiteSVM · Vercel (hosting, Cron, Web Analytics).
+Next.js 16 · Supabase (Auth incl. anonymous guests, Postgres + RLS, Realtime, Storage) · Firecrawl · Claude (Anthropic API) · ElevenLabs (TTS, Sound Effects, ElevenAgents) · Anchor / Rust · @solana/kit · Codama · x402 (USDC payments) · LiteSVM · Vercel (hosting, Cron, Web Analytics) · Telegram Bot API.
 
 ## Run it locally
 
@@ -165,6 +166,7 @@ printf '%s' "$(openssl rand -hex 32)" | npx vercel env add CRON_SECRET productio
 - Cost guards: 5 pages per user, one check per page every 15 seconds, 25 monitors in total (one per distinct URL, `FIRECRAWL_MAX_MONITORS`), each re-scraped every 12 hours, and no monitor left running for a page nobody actively watches.
 - Only hashes are written on-chain; the agent wallet holds devnet SOL and devnet USDC only.
 - The paid feed exposes only alerts about public sources, never a user's own watch list. The public `/alerts` page and proof pages show only alerts about the official sources SolWatch suggests (not the demo blog), with no information about who watches them.
+- The Telegram channel follows the same rule as `/alerts`: only alerts about current official sources, never a user's own pages or the demo blog. The bot only posts; it reads no messages.
 - Vercel Web Analytics counts page views without cookies, and query strings are stripped before sending (`app/src/app/analytics.tsx`).
 
 ## License

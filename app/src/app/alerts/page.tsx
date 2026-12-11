@@ -75,7 +75,13 @@ export default async function PublicAlertsPage() {
       </p>
 
       <div className="mt-6 rounded-2xl border border-border bg-surface p-4 text-sm sm:flex sm:items-center sm:justify-between sm:gap-4">
-        <p className="text-muted">Get these alerts spoken aloud, in your language, the moment a page changes.</p>
+        <p className="text-muted">
+          Get these alerts spoken aloud, in your language, the moment a page changes. Or follow them on{" "}
+          <a href="https://t.me/SolWatchAlerts" target="_blank" rel="noreferrer" className="text-sol-green hover:underline">
+            Telegram
+          </a>
+          .
+        </p>
         <Link
           href="/login"
           className="mt-3 inline-block shrink-0 rounded-full bg-sol-purple px-4 py-2 font-medium text-white hover:bg-sol-violet sm:mt-0"
