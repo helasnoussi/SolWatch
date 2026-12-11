@@ -4,7 +4,9 @@ import { createSolanaRpc } from "@solana/kit";
 import { Logo } from "@/components/logo";
 import { CATEGORIES, CATEGORY_LABELS, SEVERITY_LABELS } from "@/lib/categories";
 import { explorerAddress, explorerTx, rpcUrl, toHex } from "@/lib/solana/program";
+import { isOfficialSource } from "@/lib/public-alerts";
 import { loadProof } from "@/lib/solana/proof";
+import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { VerifyForm } from "./verify-form";
 
@@ -30,6 +32,10 @@ export default async function ProofPage({ params }: PageProps<"/proof/[id]">) {
     .maybeSingle();
   const ownUrl = (own?.watches as unknown as { url: string } | null)?.url;
 
+  // Alerts about official Solana pages are public (see /alerts): show their
+  // text to anyone, so a shared proof link says what it proves.
+  const shown = own ? { title: own.title, summary: own.summary, url: ownUrl } : await publicAlert(isAccount, id);
+
   const rows: [string, string][] = [
     ["Alert index", alert.index?.toString() ?? "—"],
     ["Logged at (on-chain clock)", alert.loggedAt.toUTCString()],
@@ -52,7 +58,12 @@ export default async function ProofPage({ params }: PageProps<"/proof/[id]">) {
           : "Read live from Solana devnet. This transaction was accepted by the SolWatch program, which only lets the agent wallet that owns the registry record alerts. A confirmed transaction cannot be changed."}
       </p>
 
-      {own && <p className="mt-6 rounded-xl border border-border bg-surface p-4 font-medium">{own.title}</p>}
+      {shown && (
+        <div className="mt-6 rounded-xl border border-border bg-surface p-4">
+          <p className="font-medium">{shown.title}</p>
+          {!own && <p className="mt-1 text-sm text-muted">{shown.summary}</p>}
+        </div>
+      )}
 
       <dl className="mt-6 divide-y divide-border rounded-2xl border border-border bg-surface text-sm">
         {rows.map(([k, v]) => (
@@ -75,14 +86,33 @@ export default async function ProofPage({ params }: PageProps<"/proof/[id]">) {
         <a href={explorerAddress(alert.registry)} target="_blank" rel="noreferrer" className="text-muted hover:underline">
           Registry ↗
         </a>
+        <Link href="/alerts" className="text-muted hover:underline">
+          Latest alerts
+        </Link>
       </div>
 
       <VerifyForm
         summaryHash={toHex(alert.summaryHash)}
         urlHash={toHex(alert.urlHash)}
-        defaultSummary={own?.summary ?? ""}
-        defaultUrl={ownUrl ?? ""}
+        defaultSummary={shown?.summary ?? ""}
+        defaultUrl={shown?.url ?? ""}
       />
     </main>
   );
+}
+
+/** The text of an alert about an official source, or null for anything else. */
+async function publicAlert(isAccount: boolean, id: string) {
+  try {
+    const { data } = await createSupabaseAdmin()
+      .from("alerts")
+      .select("title, summary, watches!inner(url)")
+      .eq(isAccount ? "alert_pda" : "tx_signature", id)
+      .limit(1)
+      .maybeSingle();
+    const url = (data?.watches as unknown as { url: string } | null)?.url;
+    return data && url && isOfficialSource(url) ? { title: data.title, summary: data.summary, url } : null;
+  } catch {
+    return null;
+  }
 }

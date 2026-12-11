@@ -10,9 +10,9 @@ Solana protocols publish their security notices and governance changes in Englis
 
 ## Traction
 
-As of December 3, 2026, the agent has anchored **81 alerts from real sources** on Solana devnet since November 29. They cover **63 changes** it detected on 6 official ecosystem sources: Solana news, Jupiter research, and the Marinade, Solana and Jito forums, plus the Helius blog. It has kept running on its own since the hackathon ended, with 65 of those alerts on December 2 and 3 alone.
+As of December 11, 2026, the agent has anchored **241 alerts from real sources** on Solana devnet since November 29. They cover **147 changes** it detected on 8 official ecosystem sources: Solana news, the Solana, Jito and Marinade forums, Jupiter research, Drift updates, and the Anza and Helius blogs. It has kept running on its own, twice a day, since the hackathon ended. The latest ones are public at [/alerts](https://sol-watch-phi.vercel.app/alerts).
 
-The on-chain registry counter ([`8os4rWy1…`](https://explorer.solana.com/address/8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7?cluster=devnet)) shows 118 alerts in total: the rest come from the fictional demo blog used in the walkthrough below, which is also where every *critical* alert so far comes from.
+36 more alerts come from the fictional demo blog used in the walkthrough below and from test pages ([registry counter `8os4rWy1…`](https://explorer.solana.com/address/8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7?cluster=devnet)). That is also where every *critical* alert so far comes from: no real source has announced anything the agent rated critical yet.
 
 Built for the Dev3pack Global Hackathon (co-hosted by Solana).
 
@@ -28,7 +28,7 @@ Demo video (3 min): **https://youtu.be/41CU_LndGtM**
 
 Follow the build: **[@SolWatchApp on X](https://x.com/SolWatchApp)**
 
-Live demo: **https://sol-watch-phi.vercel.app** · On-chain proof example: [/proof/DGH4NSii…](https://sol-watch-phi.vercel.app/proof/DGH4NSiiXdZba8KyheXNThzZWu7VzUqjiBtBxaV4TG8s) · x402 payment example: [tx 4fzVKm…](https://explorer.solana.com/tx/4fzVKm4coPa8AwTMhB4jQ6ixirg18uFY85VRcai31QBT8U2aQXWtkEcsktAgDeo5DkSzAKGCbkAPbFADM4Xe38q5?cluster=devnet)
+Live demo: **https://sol-watch-phi.vercel.app** · Latest alerts, no sign-in: [/alerts](https://sol-watch-phi.vercel.app/alerts) · On-chain proof example: [/proof/DGH4NSii…](https://sol-watch-phi.vercel.app/proof/DGH4NSiiXdZba8KyheXNThzZWu7VzUqjiBtBxaV4TG8s) · x402 payment example: [tx 4fzVKm…](https://explorer.solana.com/tx/4fzVKm4coPa8AwTMhB4jQ6ixirg18uFY85VRcai31QBT8U2aQXWtkEcsktAgDeo5DkSzAKGCbkAPbFADM4Xe38q5?cluster=devnet)
 
 ## Try it in two minutes
 
@@ -54,7 +54,7 @@ To follow real protocols, open **Suggested official Solana sources** and add Sol
 4. **Speak.** ElevenLabs turns the alert into audio in the user's language (12 languages), stored privately in Supabase Storage. The voice is generated on first listen (play button, or right away when "Read new alerts aloud" is on), so only alerts someone hears cost ElevenLabs credits, and an exhausted quota never leaves an alert without a voice for good: pressing play again later generates it. Alerts with identical text share one generated file. In the dashboard each alert starts with a jingle that tells the severity by ear (three sounds generated with ElevenLabs Sound Effects, see `app/scripts/jingles.mts`).
 5. **Prove.** The agent wallet calls the SolWatch Anchor program, which emits the hashes in an `AlertRecorded` event with the on-chain clock time. The transaction signature is the proof; it costs only the 5,000-lamport fee.
 6. **Ask.** A voice analyst built on ElevenAgents (Claude Haiku + the same voice) answers questions such as "any critical alerts this week?". It receives only the signed-in user's alerts, read with their session under RLS, and speaks in their language. It hangs up by itself when the user says stop or goodbye, or after 20 seconds of silence. Config: `app/scripts/agent.mts`.
-7. **Verify.** Anyone can open `/proof/<transaction signature>`: the page reads the transaction directly from Solana and re-hashes the alert text in the browser to show it was not altered. Alerts logged before 2026-12-10 have their own Alert account and keep working at `/proof/<alert PDA>`.
+7. **Verify.** Anyone can open `/proof/<transaction signature>`: the page reads the transaction directly from Solana and re-hashes the alert text in the browser to show it was not altered. Alerts about the official sources are public: [`/alerts`](https://sol-watch-phi.vercel.app/alerts) lists the latest ones, and their proof pages show the alert text, so a shared proof link says what it proves. Alerts logged before 2026-12-10 have their own Alert account and keep working at `/proof/<alert PDA>`.
 8. **Sell to other agents.** Other AI agents can buy the verified alert feed per call with [x402](https://www.x402.org) payments in USDC on Solana (see below).
 
 ## Pay-per-call feed for AI agents (x402)
@@ -164,7 +164,7 @@ printf '%s' "$(openssl rand -hex 32)" | npx vercel env add CRON_SECRET productio
 - The voice agent is private (ElevenAgents auth enabled): the app hands out a short-lived signed URL to signed-in users only.
 - Cost guards: 5 pages per user, one check per page every 15 seconds, 25 monitors in total (one per distinct URL, `FIRECRAWL_MAX_MONITORS`), each re-scraped every 12 hours, and no monitor left running for a page nobody actively watches.
 - Only hashes are written on-chain; the agent wallet holds devnet SOL and devnet USDC only.
-- The paid feed exposes only alerts about public sources, never a user's own watch list.
+- The paid feed exposes only alerts about public sources, never a user's own watch list. The public `/alerts` page and proof pages show only alerts about the official sources SolWatch suggests (not the demo blog), with no information about who watches them.
 - Vercel Web Analytics counts page views without cookies, and query strings are stripped before sending (`app/src/app/analytics.tsx`).
 
 ## License
