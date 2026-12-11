@@ -7,6 +7,7 @@ import { logAlertOnchain } from "./solana/agent";
 import { LANGUAGES, isLanguageCode, type LanguageCode } from "./languages";
 import { OFFICIAL_SOURCES } from "./suggested-sources";
 import { createSupabaseAdmin } from "./supabase/admin";
+import { postToChannel } from "./telegram-channel";
 
 export type Watch = {
   id: string;
@@ -155,8 +156,24 @@ export async function checkUrl(
         await mark(group, { status: "insignificant" }, "insignificant", nextSnapshot);
         continue;
       }
-      const alert = await saveAlerts(group, verdict, { url, analysed, contentHash, diff: page.diff });
+      const { alert, proof, publishedOn, detectedAt } = await saveAlerts(group, verdict, {
+        url,
+        analysed,
+        contentHash,
+        diff: page.diff,
+      });
       for (const w of group) results.set(w.id, alert(w));
+      await postToChannel({
+        url,
+        language,
+        title: verdict.title,
+        summary: verdict.summary,
+        severity: verdict.severity,
+        category: verdict.category,
+        publishedOn,
+        detectedAt,
+        proof: proof ? `/proof/${proof}` : null,
+      });
       await db
         .from("watches")
         .update({ last_checked_at: new Date().toISOString(), last_status: "alert", last_content_hash: nextSnapshot })
@@ -181,7 +198,13 @@ async function saveAlerts(
   group: Watch[],
   verdict: Verdict,
   change: { url: string; analysed: string; contentHash: string; diff: string | undefined },
-): Promise<(w: Watch) => CheckResult> {
+): Promise<{
+  alert: (w: Watch) => CheckResult;
+  /** Transaction signature of the on-chain proof, if it was written. */
+  proof: string | null;
+  publishedOn: string | null;
+  detectedAt: string;
+}> {
   const urlHash = sha256(change.url);
   const summaryHash = sha256(verdict.summary);
 
@@ -197,6 +220,8 @@ async function saveAlerts(
     return null;
   });
 
+  const publishedOn = publicationDate(verdict.published_on);
+  const detectedAt = new Date().toISOString();
   const rows = group.map((w) => ({
     id: crypto.randomUUID(),
     user_id: w.user_id,
@@ -205,7 +230,7 @@ async function saveAlerts(
     summary: verdict.summary,
     severity: verdict.severity,
     category: verdict.category,
-    published_on: publicationDate(verdict.published_on),
+    published_on: publishedOn,
     diff: change.diff?.slice(0, 10_000) ?? null,
     url_hash: toHex(urlHash),
     content_hash: change.contentHash,
@@ -217,5 +242,10 @@ async function saveAlerts(
   const { error } = await createSupabaseAdmin().from("alerts").insert(rows);
   if (error) throw new Error(`saving alert: ${error.message}`);
   const alertIds = new Map(rows.map((r) => [r.watch_id, r.id]));
-  return (w) => ({ status: "alert", alertId: alertIds.get(w.id)!, errors });
+  return {
+    alert: (w) => ({ status: "alert", alertId: alertIds.get(w.id)!, errors }),
+    proof: proof?.signature ?? null,
+    publishedOn,
+    detectedAt,
+  };
 }
