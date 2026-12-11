@@ -1,4 +1,5 @@
 import { proofPath } from "./solana/program";
+import { formatPublished, isOlderPost } from "./published";
 import { SUGGESTED_SOURCES } from "./suggested-sources";
 
 /** The official pages SolWatch suggests; the fictional demo blog is left out. */
@@ -10,6 +11,7 @@ export type PublicAlertRow = {
   severity: number;
   category: string;
   created_at: string;
+  published_on?: string | null;
   content_hash: string;
   tx_signature: string | null;
   alert_pda: string | null;
@@ -24,6 +26,8 @@ export type PublicAlert = {
   severity: number;
   category: string;
   detectedAt: string;
+  /** Set when the page dates the item: "Oct 1, 2026". */
+  published: { on: string; older: boolean } | null;
   source: { url: string; label: string };
   proof: string;
   language: string;
@@ -50,6 +54,9 @@ export function pickPublicAlerts(rows: PublicAlertRow[], limit: number): PublicA
       severity: row.severity,
       category: row.category,
       detectedAt: row.created_at,
+      published: row.published_on
+        ? { on: formatPublished(row.published_on), older: isOlderPost(row.published_on, row.created_at) }
+        : null,
       source: { url: row.source, label: OFFICIAL_SOURCES.get(row.source)! },
       proof: proofPath(row)!,
       language: row.language,

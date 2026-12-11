@@ -63,11 +63,25 @@ describe("public alerts page", () => {
     expect(alerts.map((a) => a.title)).toEqual(["new", "mid"]);
   });
 
+  it("marks an alert about an old post", () => {
+    const [old, fresh, undated] = pickPublicAlerts(
+      [
+        row({ title: "old", published_on: "2026-10-01", created_at: "2026-12-11T10:00:00Z" }),
+        row({ title: "fresh", published_on: "2026-12-10", created_at: "2026-12-10T10:00:00Z" }),
+        row({ title: "undated", created_at: "2026-12-09T10:00:00Z" }),
+      ],
+      10,
+    );
+    expect(old.published).toEqual({ on: "Oct 1, 2026", older: true });
+    expect(fresh.published).toEqual({ on: "Dec 10, 2026", older: false });
+    expect(undated.published).toBeNull();
+  });
+
   it("names the source with its label and exposes nothing about watchers", () => {
     const [a] = pickPublicAlerts([row({ source: "https://www.drift.trade/updates" })], 10);
     expect(a.source).toEqual({ url: "https://www.drift.trade/updates", label: "Drift updates" });
     expect(Object.keys(a).sort()).toEqual(
-      ["category", "detectedAt", "language", "proof", "severity", "source", "summary", "title"].sort(),
+      ["category", "detectedAt", "language", "proof", "published", "severity", "source", "summary", "title"].sort(),
     );
   });
 });

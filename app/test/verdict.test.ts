@@ -7,6 +7,7 @@ const valid = {
   summary: "Deposits and borrows are paused while the team investigates.",
   severity: 3,
   category: "security",
+  published_on: "2026-12-11" as string | null,
 };
 
 describe("Claude verdict schema", () => {
@@ -22,6 +23,10 @@ describe("Claude verdict schema", () => {
 
   it("only allows categories the program knows", () => {
     expect(VerdictSchema.safeParse({ ...valid, category: "memecoin" }).success).toBe(false);
+  });
+
+  it("accepts an item with no date", () => {
+    expect(VerdictSchema.safeParse({ ...valid, published_on: null }).success).toBe(true);
   });
 
   it("requires every field", () => {

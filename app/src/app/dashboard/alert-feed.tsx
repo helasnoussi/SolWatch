@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
+import { formatPublished, isOlderPost } from "@/lib/published";
 import { explorerTx, proofPath } from "@/lib/solana/program";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
 
@@ -19,6 +20,7 @@ export type AlertRow = {
   alert_pda: string | null;
   errors: string[];
   created_at: string;
+  published_on?: string | null;
 };
 
 const severityStyle: Record<number, string> = {
@@ -214,6 +216,11 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
                 {SEVERITY_LABELS[a.severity]}
               </span>
               <span className="text-muted">{CATEGORY_LABELS[a.category as Category] ?? a.category}</span>
+              {isOlderPost(a.published_on, a.created_at) && (
+                <span className="rounded-full bg-zinc-500/20 px-2 py-0.5 font-medium text-zinc-300">
+                  Older post · {formatPublished(a.published_on!)}
+                </span>
+              )}
               <span className="ml-auto text-muted">{new Date(a.created_at).toLocaleString()}</span>
             </div>
             <h3 className="mt-2 font-semibold">{a.title}</h3>
