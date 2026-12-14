@@ -96,18 +96,18 @@ export default async function Dashboard() {
               required
               disabled={formClosed}
               placeholder="https://protocol.xyz/blog"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-sol-purple"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-sol-purple disabled:cursor-not-allowed disabled:opacity-50"
             />
             <div className="flex gap-2">
               <input
                 name="label"
                 placeholder="Label (optional)"
                 disabled={formClosed}
-                className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-sol-purple"
+                className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-sol-purple disabled:cursor-not-allowed disabled:opacity-50"
               />
               <button
                 disabled={formClosed}
-                className="rounded-lg bg-sol-purple px-4 text-sm font-medium text-white hover:bg-sol-violet disabled:opacity-50"
+                className="rounded-lg bg-sol-purple px-4 text-sm font-medium text-white hover:bg-sol-violet disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-sol-purple"
               >
                 Watch
               </button>
