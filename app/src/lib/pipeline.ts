@@ -2,7 +2,7 @@ import "server-only";
 import { analyzeChange, type Verdict } from "./analyze";
 import { scrapePage } from "./firecrawl";
 import { sha256, toHex } from "./hash";
-import { publicationDate } from "./published";
+import { isOlderPost, publicationDate } from "./published";
 import { logAlertOnchain } from "./solana/agent";
 import { LANGUAGES, isLanguageCode, type LanguageCode } from "./languages";
 import { OFFICIAL_SOURCES } from "./suggested-sources";
@@ -29,6 +29,8 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e)
 
 /** Shown when scraping or the AI call fails, e.g. once the provider credits run out. */
 export const PAUSED_STATUS = "live analysis paused";
+/** Watch status when the change only brought back an item published long ago. */
+export const OLDER_POST_STATUS = "older post";
 
 /** A provider call (Firecrawl, Claude) failed: the check is paused, not broken. */
 class ProviderUnavailable extends Error {}
@@ -174,6 +176,12 @@ export async function checkUrl(
       );
       if (!verdict.is_significant) {
         await mark(group, { status: "insignificant" }, "insignificant", nextSnapshot);
+        continue;
+      }
+      // An item published long ago that shows up again (page reordered, a
+      // redesign, checks paused) is not news: no alert, no proof, no post.
+      if (isOlderPost(publicationDate(verdict.published_on), new Date().toISOString())) {
+        await mark(group, { status: "insignificant" }, OLDER_POST_STATUS, nextSnapshot);
         continue;
       }
       const { alert, proof, publishedOn, detectedAt } = await saveAlerts(group, verdict, {

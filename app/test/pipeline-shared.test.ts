@@ -125,6 +125,30 @@ describe("one analysis per URL", () => {
     expect(logAlertOnchain).toHaveBeenCalledTimes(1);
   });
 
+  it("saves no alert, proof or post when the item was published long ago", async () => {
+    analyzeChange.mockImplementation(async ({ language }: { language: string }) => ({
+      ...verdict(language),
+      published_on: "2026-01-05",
+    }));
+    const results = await checkUrl([w("a"), w("b")]);
+
+    expect([...results.values()]).toEqual([{ status: "insignificant" }, { status: "insignificant" }]);
+    expect(inserted).toEqual([]);
+    expect(logAlertOnchain).not.toHaveBeenCalled();
+    const update = watchUpdates.find((u) => u.row.last_status === "older post");
+    expect(update?.ids.sort()).toEqual(["a", "b"]);
+    expect(update?.row.last_content_hash).toBe(toHex(sha256("new page")));
+  });
+
+  it("still alerts on a recent item", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    analyzeChange.mockImplementation(async ({ language }: { language: string }) => ({ ...verdict(language), published_on: today }));
+    const results = await checkUrl([w("a")]);
+
+    expect(results.get("a")?.status).toBe("alert");
+    expect(inserted[0].published_on).toBe(today);
+  });
+
   it("uses the monitor diff for everyone without scraping", async () => {
     const results = await checkUrl([w("a"), w("b", { last_content_hash: null })], "+diff from monitor");
 
