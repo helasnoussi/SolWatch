@@ -11,6 +11,7 @@ export const SUGGESTED_SOURCES = [
   { label: "Solana governance forum", url: "https://forum.solana.com/latest", kind: "Governance" },
   { label: "Jito governance forum", url: "https://forum.jito.network/latest", kind: "Governance" },
   { label: "Marinade governance forum", url: "https://forum.marinade.finance/latest", kind: "Governance" },
+  { label: "Pyth governance forum", url: "https://forum.pyth.network/latest", kind: "Oracle governance" },
   { label: "Drift updates", url: "https://www.drift.trade/updates", kind: "Announcements" },
   { label: "Agave releases", url: "https://github.com/anza-xyz/agave/releases", kind: "Validator client" },
   {

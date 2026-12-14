@@ -1,5 +1,5 @@
 /**
- * Governance forums running Discourse (Solana, Jito, Marinade), read through
+ * Governance forums running Discourse (Solana, Jito, Marinade, Pyth), read through
  * Discourse's free JSON instead of Firecrawl, checked every 10 minutes by
  * /api/status-check. Only new topics count: replies that bump an old topic do
  * not wake the agent. The last state read (when, and which topics) is kept in
@@ -9,6 +9,7 @@ export const DISCOURSE_FORUMS = [
   { url: "https://forum.solana.com/latest", name: "Solana governance forum" },
   { url: "https://forum.jito.network/latest", name: "Jito governance forum" },
   { url: "https://forum.marinade.finance/latest", name: "Marinade governance forum" },
+  { url: "https://forum.pyth.network/latest", name: "Pyth governance forum" },
 ] as const;
 
 export type Topic = { id: number; title: string; slug: string; created_at: string; pinned?: boolean };
