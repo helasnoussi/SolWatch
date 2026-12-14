@@ -10,12 +10,18 @@ import {
   type Monitor,
 } from "./monitors";
 import { isApiSource } from "./api-sources";
+import { runPaced } from "./paced";
 import { createSupabaseAdmin } from "./supabase/admin";
 import { groupByUrl } from "./watch-groups";
 
 // One Firecrawl Monitor per URL, shared by every watch of that URL: a page is
 // scraped once per schedule however many users watch it. The monitor id is
 // stored on each of those watches (watches.firecrawl_monitor_id).
+
+/** Firecrawl allows 3 monitor requests a minute on our plan (the list counts). */
+const MONITOR_CALL_GAP_MS = 21_000;
+/** Time the daily cron gives monitor changes, so the page checks still fit in its 300 s. */
+const RECONCILE_BUDGET_MS = 110_000;
 
 /**
  * Best effort: gives a new watch the monitor of its URL, creating it if no
@@ -55,13 +61,22 @@ export async function syncMonitor(monitorId: string) {
       .select("active")
       .eq("firecrawl_monitor_id", monitorId);
     if (!rows?.length) await deleteWatchMonitor(monitorId);
-    else await setWatchMonitorActive(monitorId, rows.some((r) => r.active));
+    else
+      await setWatchMonitorActive(
+        monitorId,
+        rows.some((r) => r.active),
+      );
   } catch (e) {
     console.error("Firecrawl monitor not updated:", e);
   }
 }
 
-export type MonitorWatch = { id: string; url: string; active: boolean; firecrawl_monitor_id: string | null };
+export type MonitorWatch = {
+  id: string;
+  url: string;
+  active: boolean;
+  firecrawl_monitor_id: string | null;
+};
 
 /** Pure: points every watch of a URL at one monitor, preferably an active watch's. */
 export function planMonitorAssignments(watches: MonitorWatch[]) {
@@ -90,12 +105,7 @@ const GRACE_MS = 10 * 60_000;
  * deleted; a referenced one runs iff one of its watches is active, and is
  * moved to `schedule` (when given) if it was created with another one.
  */
-export function planMonitorCleanup(
-  monitors: ListedMonitor[],
-  watches: MonitorWatch[],
-  now: number,
-  schedule?: string,
-) {
+export function planMonitorCleanup(monitors: ListedMonitor[], watches: MonitorWatch[], now: number, schedule?: string) {
   const remove: string[] = [];
   const status: { monitorId: string; active: boolean }[] = [];
   const reschedule: string[] = [];
@@ -122,6 +132,7 @@ export function planMonitorCleanup(
 export async function reconcileMonitors() {
   // List first: a monitor created after this point is not touched.
   const monitors = await listSolWatchMonitors();
+  const listedAt = Date.now();
 
   const admin = createSupabaseAdmin();
   const { data, error } = await admin.from("watches").select("id, url, active, firecrawl_monitor_id");
@@ -138,24 +149,36 @@ export async function reconcileMonitors() {
   const plan = planMonitorCleanup(monitors, watches, Date.now(), MONITOR_SCHEDULE);
   const failures: string[] = [];
   let deleted = 0;
-  for (const id of plan.remove) {
-    await deleteWatchMonitor(id).then(
-      () => deleted++,
-      (e: unknown) => failures.push(`delete ${id}: ${String(e)}`.slice(0, 200)),
-    );
-  }
-  for (const { monitorId, active } of plan.status) {
-    await setWatchMonitorActive(monitorId, active).catch((e: unknown) =>
-      failures.push(`${active ? "resume" : "pause"} ${monitorId}: ${String(e)}`.slice(0, 200)),
-    );
-  }
   let rescheduled = 0;
-  for (const id of plan.reschedule) {
-    await setWatchMonitorSchedule(id).then(
-      () => rescheduled++,
-      (e: unknown) => failures.push(`reschedule ${id}: ${String(e)}`.slice(0, 200)),
-    );
-  }
+  // Deletions first (they stop credit spending), then pauses, then schedules.
+  const tasks = [
+    ...plan.remove.map(
+      (id) => () =>
+        deleteWatchMonitor(id).then(
+          () => deleted++,
+          (e: unknown) => failures.push(`delete ${id}: ${String(e)}`.slice(0, 200)),
+        ),
+    ),
+    ...plan.status.map(
+      ({ monitorId, active }) =>
+        () =>
+          setWatchMonitorActive(monitorId, active).catch((e: unknown) =>
+            failures.push(`${active ? "resume" : "pause"} ${monitorId}: ${String(e)}`.slice(0, 200)),
+          ),
+    ),
+    ...plan.reschedule.map(
+      (id) => () =>
+        setWatchMonitorSchedule(id).then(
+          () => rescheduled++,
+          (e: unknown) => failures.push(`reschedule ${id}: ${String(e)}`.slice(0, 200)),
+        ),
+    ),
+  ];
+  const started = await runPaced(tasks, {
+    gapMs: MONITOR_CALL_GAP_MS,
+    budgetMs: RECONCILE_BUDGET_MS,
+    startedAt: listedAt,
+  });
   if (failures.length) console.error("Monitor reconcile failures:", failures);
   return {
     monitors: monitors.filter((m) => m.status !== "deleted").length - deleted,
@@ -163,6 +186,8 @@ export async function reconcileMonitors() {
     deleted,
     statusChanges: plan.status.length,
     rescheduled,
+    /** Changes left for the next run (time budget reached). */
+    postponed: tasks.length - started,
     failures,
   };
 }
