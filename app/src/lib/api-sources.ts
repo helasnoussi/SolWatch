@@ -1,4 +1,5 @@
 import { FEATURE_GATES_URL, fetchFeatureGates } from "./feature-gates";
+import { VALIDATOR_CLIENTS, fetchReleases } from "./github-releases";
 import { NETWORK_STATUS_URL, fetchNetworkStatus } from "./network-status";
 
 /** What the agent analyses for a source read through an API instead of a scrape. */
@@ -12,6 +13,7 @@ export type ApiRead = { markdown: string; diff: string; commit?: () => Promise<v
 const API_SOURCES: Record<string, (since: string | null) => Promise<ApiRead>> = {
   [NETWORK_STATUS_URL]: fetchNetworkStatus,
   [FEATURE_GATES_URL]: () => fetchFeatureGates(),
+  ...Object.fromEntries(VALIDATOR_CLIENTS.map((client) => [client.url, () => fetchReleases(client)])),
 };
 
 export const API_SOURCE_URLS = Object.keys(API_SOURCES);
