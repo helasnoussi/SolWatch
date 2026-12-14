@@ -1,3 +1,4 @@
+import { DISCOURSE_FORUMS, fetchForum } from "./discourse";
 import { FEATURE_GATES_URL, fetchFeatureGates } from "./feature-gates";
 import { VALIDATOR_CLIENTS, fetchReleases } from "./github-releases";
 import { NETWORK_STATUS_URL, fetchNetworkStatus } from "./network-status";
@@ -14,6 +15,7 @@ const API_SOURCES: Record<string, (since: string | null) => Promise<ApiRead>> = 
   [NETWORK_STATUS_URL]: fetchNetworkStatus,
   [FEATURE_GATES_URL]: () => fetchFeatureGates(),
   ...Object.fromEntries(VALIDATOR_CLIENTS.map((client) => [client.url, () => fetchReleases(client)])),
+  ...Object.fromEntries(DISCOURSE_FORUMS.map((forum) => [forum.url, () => fetchForum(forum)])),
 };
 
 export const API_SOURCE_URLS = Object.keys(API_SOURCES);
