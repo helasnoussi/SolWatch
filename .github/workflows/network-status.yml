@@ -1,12 +1,11 @@
 name: API sources check
 
 # Sources read through a free API (Solana's status page, Anza's feature gate
-# schedule) are checked every 10 minutes, so an outage or a mainnet activation
-# alert lands within minutes (Vercel Hobby crons run once a day).
-# GitHub may delay scheduled runs by a few minutes under load.
+# schedule) are checked every 10 minutes by an external cron service
+# (cron-job.org) calling /api/status-check with the CRON_SECRET. GitHub's own
+# schedule was dropped: in December 2026 it ran a "*/10" job only about twice a
+# day. This workflow is kept to run the check by hand (Actions > Run workflow).
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 permissions: {}

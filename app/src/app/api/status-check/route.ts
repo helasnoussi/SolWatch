@@ -8,8 +8,9 @@ export const maxDuration = 120;
 
 /**
  * Frequent check of the sources read through a free API (Solana status page,
- * feature gate schedule), called every 10 minutes by a GitHub Actions schedule
- * (Vercel Hobby crons run once a day). Free when nothing changed: one request
+ * feature gate schedule), called every 10 minutes by an external cron service
+ * (cron-job.org; Vercel Hobby crons run once a day and GitHub's schedule ran
+ * far less often than asked). Free when nothing changed: one request
  * per source, no Firecrawl, no Claude.
  */
 export async function GET(request: NextRequest) {
