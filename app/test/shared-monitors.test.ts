@@ -7,7 +7,7 @@ const { planMissingMonitors, planMonitorAssignments, planMonitorCleanup } = awai
 const { groupByUrl } = await import("@/lib/watch-groups");
 
 const A = "https://solana.com/news";
-const B = "https://forum.jito.network/latest";
+const B = "https://www.helius.dev/blog";
 const NOW = Date.parse("2026-12-10T12:00:00Z");
 const OLD = "2026-11-27T10:00:00Z";
 
@@ -131,5 +131,18 @@ describe("monitors for pages that never got one", () => {
     expect(planMissingMonitors(watches, 24, 25)).toEqual([ANZA]);
     expect(planMissingMonitors(watches, 25, 25)).toEqual([]);
     expect(planMissingMonitors(watches, 30, 25)).toEqual([]);
+  });
+});
+
+describe("sources moved to an API reading", () => {
+  it("lose their monitor even while watched", () => {
+    const forum = "https://forum.solana.com/latest";
+    const plan = planMonitorCleanup(
+      [{ id: "forum-monitor", status: "active", createdAt: OLD }],
+      [{ id: "w1", url: forum, active: true, firecrawl_monitor_id: "forum-monitor" }],
+      NOW,
+    );
+    expect(plan.remove).toEqual(["forum-monitor"]);
+    expect(planMonitorAssignments([{ id: "w1", url: forum, active: true, firecrawl_monitor_id: "m" }])).toEqual([]);
   });
 });

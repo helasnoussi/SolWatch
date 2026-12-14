@@ -86,7 +86,7 @@ export function planMonitorAssignments(watches: MonitorWatch[]) {
   const assign: { monitorId: string; watchIds: string[] }[] = [];
   for (const group of groupByUrl(watches)) {
     const ids = [...new Set(group.flatMap((w) => (w.firecrawl_monitor_id ? [w.firecrawl_monitor_id] : [])))];
-    if (ids.length === 0) continue;
+    if (ids.length === 0 || isApiSource(group[0].url)) continue;
     const keep = group.find((w) => w.active && w.firecrawl_monitor_id)?.firecrawl_monitor_id ?? ids[0];
     const watchIds = group.filter((w) => w.firecrawl_monitor_id !== keep).map((w) => w.id);
     if (watchIds.length) assign.push({ monitorId: keep, watchIds });
@@ -117,9 +117,10 @@ const GRACE_MS = 10 * 60_000;
 /**
  * Pure: Firecrawl calls that make the live monitors match the watches.
  * `monitors` are SolWatch's monitors as listed by Firecrawl; `watches` are
- * every watch after the assignments above. A monitor no watch points at is
- * deleted; a referenced one runs iff one of its watches is active, and is
- * moved to `schedule` (when given) if it was created with another one.
+ * every watch after the assignments above. A monitor no watch points at (or
+ * only watches of a source now read through an API) is deleted; a referenced
+ * one runs iff one of its watches is active, and is moved to `schedule` (when
+ * given) if it was created with another one.
  */
 export function planMonitorCleanup(monitors: ListedMonitor[], watches: MonitorWatch[], now: number, schedule?: string) {
   const remove: string[] = [];
@@ -127,7 +128,8 @@ export function planMonitorCleanup(monitors: ListedMonitor[], watches: MonitorWa
   const reschedule: string[] = [];
   for (const m of monitors) {
     if (m.status === "deleted") continue;
-    const users = watches.filter((w) => w.firecrawl_monitor_id === m.id);
+    // A source now read through an API no longer needs its monitor.
+    const users = watches.filter((w) => w.firecrawl_monitor_id === m.id && !isApiSource(w.url));
     if (users.length === 0) {
       if (now - Date.parse(m.createdAt) > GRACE_MS) remove.push(m.id);
       continue;
@@ -183,7 +185,11 @@ export async function reconcileMonitors(appUrl = productionUrl()) {
     ...plan.remove.map(
       (id) => () =>
         deleteWatchMonitor(id).then(
-          () => deleted++,
+          async () => {
+            deleted++;
+            // Watches of a source moved to an API reading still point at it.
+            await admin.from("watches").update({ firecrawl_monitor_id: null }).eq("firecrawl_monitor_id", id);
+          },
           (e: unknown) => failures.push(`delete ${id}: ${String(e)}`.slice(0, 200)),
         ),
     ),
