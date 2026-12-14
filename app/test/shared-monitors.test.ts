@@ -13,7 +13,11 @@ const OLD = "2026-11-27T10:00:00Z";
 
 describe("one Firecrawl monitor per URL", () => {
   it("groups watches by URL in order", () => {
-    const groups = groupByUrl([{ url: A, id: 1 }, { url: B, id: 2 }, { url: A, id: 3 }]);
+    const groups = groupByUrl([
+      { url: A, id: 1 },
+      { url: B, id: 2 },
+      { url: A, id: 3 },
+    ]);
     expect(groups.map((g) => g.map((w) => w.id))).toEqual([[1, 3], [2]]);
   });
 
@@ -83,14 +87,14 @@ describe("monitor cleanup against what Firecrawl really runs", () => {
   it("moves monitors still on an old schedule to the current one", () => {
     const plan = planMonitorCleanup(
       [
-        { id: "kept-active", status: "active", createdAt: OLD, schedule: { text: "every 6 hours" } },
-        { id: "kept-idle", status: "paused", createdAt: OLD, schedule: { text: "every 12 hours" } },
-        { id: "orphan", status: "active", createdAt: OLD, schedule: { text: "every 6 hours" } },
-        { id: "gone", status: "deleted", createdAt: OLD, schedule: { text: "every 6 hours" } },
+        { id: "kept-active", status: "active", createdAt: OLD, schedule: { cron: "0 */6 * * *" } },
+        { id: "kept-idle", status: "paused", createdAt: OLD, schedule: { cron: "0 */12 * * *" } },
+        { id: "orphan", status: "active", createdAt: OLD, schedule: { cron: "0 */6 * * *" } },
+        { id: "gone", status: "deleted", createdAt: OLD, schedule: { cron: "0 */6 * * *" } },
       ],
       watches,
       NOW,
-      "every 12 hours",
+      "0 */12 * * *",
     );
     expect(plan.reschedule).toEqual(["kept-active"]);
     expect(plan.remove).toEqual(["orphan"]);
@@ -98,7 +102,7 @@ describe("monitor cleanup against what Firecrawl really runs", () => {
 
   it("leaves schedules alone when no schedule is given", () => {
     const plan = planMonitorCleanup(
-      [{ id: "kept-active", status: "active", createdAt: OLD, schedule: { text: "every 6 hours" } }],
+      [{ id: "kept-active", status: "active", createdAt: OLD, schedule: { cron: "0 */6 * * *" } }],
       watches,
       NOW,
     );

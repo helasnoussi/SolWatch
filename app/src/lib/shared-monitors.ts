@@ -18,10 +18,13 @@ import { groupByUrl } from "./watch-groups";
 // scraped once per schedule however many users watch it. The monitor id is
 // stored on each of those watches (watches.firecrawl_monitor_id).
 
-/** Firecrawl allows 3 monitor requests a minute on our plan (the list counts). */
-const MONITOR_CALL_GAP_MS = 21_000;
+/**
+ * Firecrawl allows 3 monitor requests a minute on our plan (the list counts);
+ * 21 s apart still hit the limit on Dec 14, so stay at 2 a minute.
+ */
+const MONITOR_CALL_GAP_MS = 30_000;
 /** Time the daily cron gives monitor changes, so the page checks still fit in its 300 s. */
-const RECONCILE_BUDGET_MS = 110_000;
+const RECONCILE_BUDGET_MS = 130_000;
 
 /**
  * Best effort: gives a new watch the monitor of its URL, creating it if no
@@ -92,7 +95,7 @@ export function planMonitorAssignments(watches: MonitorWatch[]) {
 }
 
 export type ListedMonitor = Pick<Monitor, "id" | "status" | "createdAt"> & {
-  schedule?: Pick<Monitor["schedule"], "text">;
+  schedule?: Pick<Monitor["schedule"], "cron">;
 };
 
 /** Monitors this young are left alone: their watch row may not point at them yet. */
@@ -118,7 +121,7 @@ export function planMonitorCleanup(monitors: ListedMonitor[], watches: MonitorWa
     }
     const active = users.some((w) => w.active);
     if (active !== (m.status === "active")) status.push({ monitorId: m.id, active });
-    if (schedule && m.schedule?.text !== schedule) reschedule.push(m.id);
+    if (schedule && m.schedule?.cron !== schedule) reschedule.push(m.id);
   }
   return { remove, status, reschedule };
 }
@@ -186,6 +189,8 @@ export async function reconcileMonitors() {
     deleted,
     statusChanges: plan.status.length,
     rescheduled,
+    /** Cron expressions Firecrawl reported at the start of the run, to check schedules converge. */
+    schedules: [...new Set(monitors.filter((m) => m.status !== "deleted").map((m) => m.schedule?.cron ?? null))],
     /** Changes left for the next run (time budget reached). */
     postponed: tasks.length - started,
     failures,
