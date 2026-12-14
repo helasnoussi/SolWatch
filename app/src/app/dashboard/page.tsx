@@ -4,6 +4,7 @@ import { Logo } from "@/components/logo";
 import { seedSampleAlerts } from "@/lib/sample-alerts";
 import { getRegistryStats } from "@/lib/solana/agent";
 import { explorerAddress } from "@/lib/solana/program";
+import { OWN_PAGES_LIMIT_MESSAGE, WATCH_LIMIT_MESSAGE, watchRoom } from "@/lib/limits";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { addWatch, signOut, watchDemoBlog } from "./actions";
 import { AlertFeed, type AlertRow } from "./alert-feed";
@@ -49,6 +50,9 @@ export default async function Dashboard() {
   }));
 
   const hasDemoWatch = (watches ?? []).some((w) => w.url === `${origin}/demo`);
+  const { full, ownFull } = watchRoom((watches ?? []).map((w) => w.url));
+  // The URL form and the demo blog add pages of one's own.
+  const formClosed = full || ownFull;
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-6">
@@ -83,10 +87,14 @@ export default async function Dashboard() {
         <section>
           <h2 className="text-lg font-semibold">Watched pages</h2>
           <form action={addWatch} className="mt-3 space-y-2 rounded-2xl border border-border bg-surface p-4">
+            {formClosed && (
+              <p className="text-xs text-amber-300">{full ? WATCH_LIMIT_MESSAGE : OWN_PAGES_LIMIT_MESSAGE}</p>
+            )}
             <input
               name="url"
               type="url"
               required
+              disabled={formClosed}
               placeholder="https://protocol.xyz/blog"
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-sol-purple"
             />
@@ -94,24 +102,23 @@ export default async function Dashboard() {
               <input
                 name="label"
                 placeholder="Label (optional)"
+                disabled={formClosed}
                 className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-sol-purple"
               />
-              <button className="rounded-lg bg-sol-purple px-4 text-sm font-medium text-white hover:bg-sol-violet">
+              <button
+                disabled={formClosed}
+                className="rounded-lg bg-sol-purple px-4 text-sm font-medium text-white hover:bg-sol-violet disabled:opacity-50"
+              >
                 Watch
               </button>
             </div>
           </form>
-          {!hasDemoWatch && (
+          {!hasDemoWatch && !formClosed && (
             <form action={watchDemoBlog.bind(null, origin)} className="mt-2">
-              <button className="text-xs text-sol-green hover:underline">
-                + Try it with our demo protocol blog
-              </button>
+              <button className="text-xs text-sol-green hover:underline">+ Try it with our demo protocol blog</button>
             </form>
           )}
-          <SuggestedSources
-            watchedUrls={(watches ?? []).map((w) => w.url)}
-            full={(watches ?? []).length >= 5}
-          />
+          <SuggestedSources watchedUrls={(watches ?? []).map((w) => w.url)} full={full} />
           <WatchList watches={(watches ?? []) as WatchRow[]} demoUrl={`${origin}/demo`} />
         </section>
 

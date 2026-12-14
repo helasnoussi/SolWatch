@@ -40,7 +40,7 @@ Live demo: **https://sol-watch-phi.vercel.app** · Latest alerts, no sign-in: [/
 6. Pick a language in **Alert language**, then press 🎙 **Ask SolWatch out loud** and ask "any critical alerts?". Headphones help. In a noisy room, press **✓ Done talking** after your question (or type it): voices around you can keep the agent waiting for the end of your sentence. Say "stop" or "bye" to end the call.
 7. Run `curl -i https://sol-watch-phi.vercel.app/api/x402/alerts` to see the `402 Payment Required` terms other AI agents pay to read the verified feed (see [x402](#pay-per-call-feed-for-ai-agents-x402)).
 
-To follow real protocols, open **Suggested official Solana sources** and add Solana news, Solana network status, Solana feature activations, the Agave, Firedancer or Jito-Solana validator client releases, the Solana, Jito or Marinade governance forums, Drift, Anza or Helius in one click (up to 5 pages per user).
+To follow real protocols, open **Suggested official Solana sources** and add Solana news, Solana network status, Solana feature activations, the Agave, Firedancer or Jito-Solana validator client releases, the Solana, Jito or Marinade governance forums, Drift, Anza or Helius in one click (up to 12 pages per user, enough for every suggested source, at most 5 of them pages of your own).
 
 ## How it works
 
@@ -163,7 +163,7 @@ printf '%s' "$(openssl rand -hex 32)" | npx vercel env add CRON_SECRET productio
 - Row Level Security on every table: users only see their own watches, alerts and audio files (private bucket, signed URLs).
 - Firecrawl webhooks are verified with HMAC-SHA256 (`X-Firecrawl-Signature`) before anything runs.
 - The voice agent is private (ElevenAgents auth enabled): the app hands out a short-lived signed URL to signed-in users only.
-- Cost guards: 5 pages per user, one check per page every 15 seconds, 25 monitors in total (one per distinct URL, `FIRECRAWL_MAX_MONITORS`), each re-scraped every 12 hours, and no monitor left running for a page nobody actively watches. Sources read through an API never get a monitor.
+- Cost guards: 12 pages per user, at most 5 of them outside the official sources (official sources are shared: one scrape or API read for everyone), one check per page every 15 seconds, 25 monitors in total (one per distinct URL, `FIRECRAWL_MAX_MONITORS`), each re-scraped every 12 hours, and no monitor left running for a page nobody actively watches. Sources read through an API never get a monitor.
 - Only hashes are written on-chain; the agent wallet holds devnet SOL and devnet USDC only.
 - The paid feed exposes only alerts about public sources, never a user's own watch list. The public `/alerts` page and proof pages show only alerts about the official sources SolWatch suggests (not the demo blog), with no information about who watches them.
 - The Telegram channel follows the same rule as `/alerts`: only alerts about current official sources, never a user's own pages or the demo blog. The bot only posts; it reads no messages.
