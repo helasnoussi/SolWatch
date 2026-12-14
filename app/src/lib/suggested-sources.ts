@@ -12,6 +12,17 @@ export const SUGGESTED_SOURCES = [
   { label: "Jito governance forum", url: "https://forum.jito.network/latest", kind: "Governance" },
   { label: "Marinade governance forum", url: "https://forum.marinade.finance/latest", kind: "Governance" },
   { label: "Drift updates", url: "https://www.drift.trade/updates", kind: "Announcements" },
+  { label: "Agave releases", url: "https://github.com/anza-xyz/agave/releases", kind: "Validator client" },
+  {
+    label: "Firedancer releases",
+    url: "https://github.com/firedancer-io/firedancer/releases",
+    kind: "Validator client",
+  },
+  {
+    label: "Jito-Solana releases",
+    url: "https://github.com/jito-foundation/jito-solana/releases",
+    kind: "Validator client",
+  },
   { label: "Anza blog", url: "https://www.anza.xyz/blog", kind: "Validator client" },
   { label: "Helius blog", url: "https://www.helius.dev/blog", kind: "Infrastructure" },
 ] as const;
