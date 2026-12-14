@@ -1,11 +1,11 @@
-import { OFFICIAL_SOURCES } from "./suggested-sources";
+import { OFFICIAL_SOURCES, SUGGESTED_SOURCES } from "./suggested-sources";
 
 /**
  * Pages one account can watch, paused ones included. Official sources are
- * shared (one scrape or API read for everyone), so they get more room; a page
- * of one's own is a new URL to scrape, so those stay few.
+ * shared (one scrape or API read for everyone), so an account can follow all
+ * of them; a page of one's own is a new URL to scrape, so those stay few.
  */
-export const MAX_WATCHES = 12;
+export const MAX_WATCHES = SUGGESTED_SOURCES.length;
 export const MAX_OWN_PAGES = 5;
 
 export const WATCH_LIMIT_MESSAGE = `You already watch ${MAX_WATCHES} pages (paused ones count too). Remove one to add another.`;

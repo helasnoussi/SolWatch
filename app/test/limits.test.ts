@@ -23,7 +23,7 @@ describe("pages per account", () => {
     expect(canAddWatch(own(MAX_OWN_PAGES - 1), "https://another.com/news")).toBe(true);
   });
 
-  it("stops at 12 pages in total, official ones included", () => {
+  it("stops at one page per suggested source in total, official ones included", () => {
     const urls = [...official, ...own(MAX_WATCHES - official.length)];
     expect(watchRoom(urls).full).toBe(true);
     expect(canAddWatch(urls.slice(1), urls[0])).toBe(true);
