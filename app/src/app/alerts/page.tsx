@@ -15,6 +15,7 @@ export const metadata: Metadata = {
   title: "Latest Solana protocol alerts · SolWatch",
   description:
     "What official Solana protocol pages announced lately, summarised by SolWatch's AI agent, each alert proven on Solana.",
+  alternates: { canonical: "/alerts" },
 };
 
 const severityStyle: Record<number, string> = {

@@ -1,5 +1,6 @@
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "./categories";
 import { isOlderPost } from "./published";
+import { siteUrl } from "./site";
 import { SUGGESTED_SOURCES } from "./suggested-sources";
 
 /** Pages whose alerts go to the public channel: current official sources only. */
@@ -47,12 +48,6 @@ export function channelPost(a: ChannelAlert, site: string): string {
     `${severity} · ${escapeHtml(category)} · <a href="${encodeURI(a.url)}">${escapeHtml(source)}</a>`,
     `<a href="${site}${a.proof}">✓ Verify on-chain proof</a>`,
   ].join("\n");
-}
-
-/** Public address of the app, for links in posts. */
-function siteUrl() {
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return host ? `https://${host}` : "https://sol-watch-phi.vercel.app";
 }
 
 /**
