@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { WATCH_LIMIT_MESSAGE } from "@/lib/limits";
 import { SUGGESTED_SOURCES } from "@/lib/suggested-sources";
 import { addSuggestedWatch } from "./actions";
 
@@ -12,7 +13,7 @@ export function SuggestedSources({ watchedUrls, full }: { watchedUrls: string[];
   return (
     <details className="mt-3 rounded-2xl border border-border bg-surface p-4" open={watchedUrls.length === 0}>
       <summary className="cursor-pointer text-sm font-medium">Suggested official Solana sources</summary>
-      {full && <p className="mt-2 text-xs text-amber-300">You already watch 5 pages, remove one to add another.</p>}
+      {full && <p className="mt-2 text-xs text-amber-300">{WATCH_LIMIT_MESSAGE}</p>}
       <ul className="mt-3 space-y-2">
         {available.map((s) => (
           <li key={s.url} className="flex items-center gap-3 text-sm">

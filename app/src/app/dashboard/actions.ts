@@ -9,13 +9,11 @@ import { runWatchMonitor } from "@/lib/monitors";
 import { attachMonitor as attachSharedMonitor, syncMonitor } from "@/lib/shared-monitors";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
+import { canAddWatch } from "@/lib/limits";
 
-/** Each check spends API credits, so keep the number of pages per user small. */
-const MAX_WATCHES = 5;
-
-async function hasRoomForWatch(supabase: Awaited<ReturnType<typeof createSupabaseServer>>) {
-  const { count } = await supabase.from("watches").select("*", { count: "exact", head: true });
-  return (count ?? 0) < MAX_WATCHES;
+async function hasRoomForWatch(supabase: Awaited<ReturnType<typeof createSupabaseServer>>, url: string) {
+  const { data } = await supabase.from("watches").select("url");
+  return canAddWatch((data ?? []).map((w) => w.url as string), url);
 }
 
 async function appUrl() {
@@ -35,7 +33,7 @@ export async function addWatch(formData: FormData) {
   const url = source.url;
   const label = String(formData.get("label") ?? "").trim() || source.label;
   const supabase = await createSupabaseServer();
-  if (!(await hasRoomForWatch(supabase))) return;
+  if (!(await hasRoomForWatch(supabase, url))) return;
   const { data: watch } = await supabase.from("watches").insert({ url, label }).select("id, url, label").single();
   if (watch) await attachMonitor(watch);
   revalidatePath("/dashboard");
@@ -46,7 +44,7 @@ export async function addSuggestedWatch(url: string) {
   const source = SUGGESTED_SOURCES.find((s) => s.url === url);
   if (!source) return;
   const supabase = await createSupabaseServer();
-  if (!(await hasRoomForWatch(supabase))) return;
+  if (!(await hasRoomForWatch(supabase, source.url))) return;
   const { data: watch } = await supabase
     .from("watches")
     .insert({ url: source.url, label: source.label })
@@ -83,7 +81,7 @@ export async function deleteWatch(id: string) {
 /** Adds a watch on our own demo blog so a judge can trigger a change end to end. */
 export async function watchDemoBlog(origin: string) {
   const supabase = await createSupabaseServer();
-  if (!(await hasRoomForWatch(supabase))) return;
+  if (!(await hasRoomForWatch(supabase, `${origin}/demo`))) return;
   const { data: watch } = await supabase
     .from("watches")
     .insert({ url: `${origin}/demo`, label: "Quillfern Finance blog (demo)" })
