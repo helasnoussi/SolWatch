@@ -1,5 +1,6 @@
 import "server-only";
 import Firecrawl from "@mendable/firecrawl-js";
+import { scheduleCron } from "./monitor-schedule";
 
 export type Monitor = Awaited<ReturnType<Firecrawl["getMonitor"]>>;
 
@@ -13,8 +14,10 @@ const firecrawl = () => (client ??= new Firecrawl({ apiKey: process.env.FIRECRAW
  * How often Firecrawl re-checks each watched page. Each check costs one scrape
  * credit: 10 URLs every 12 hours is ~600 credits a month, within Firecrawl's
  * free 1,000. The daily cron moves existing monitors to a changed schedule.
+ * A cron expression, or "every N hours" turned into one (Firecrawl lists
+ * monitors with their cron only).
  */
-export const MONITOR_SCHEDULE = process.env.FIRECRAWL_MONITOR_SCHEDULE || "every 12 hours";
+export const MONITOR_SCHEDULE = scheduleCron(process.env.FIRECRAWL_MONITOR_SCHEDULE);
 
 /** Upper bound on monitors (one per distinct URL), to protect the credit balance. */
 export const MAX_LIVE_MONITORS = Number(process.env.FIRECRAWL_MAX_MONITORS || 25);
@@ -27,7 +30,7 @@ export const MAX_LIVE_MONITORS = Number(process.env.FIRECRAWL_MAX_MONITORS || 25
 export async function createWatchMonitor(url: string, appUrl: string) {
   const monitor = await firecrawl().createMonitor({
     name: `${NAME_PREFIX}${url}`.slice(0, 100),
-    schedule: { text: MONITOR_SCHEDULE },
+    schedule: { cron: MONITOR_SCHEDULE },
     targets: [
       {
         type: "scrape",
@@ -50,7 +53,7 @@ export async function setWatchMonitorActive(monitorId: string, active: boolean) 
 
 /** Applies MONITOR_SCHEDULE to a monitor created with another schedule. */
 export async function setWatchMonitorSchedule(monitorId: string) {
-  await firecrawl().updateMonitor(monitorId, { schedule: { text: MONITOR_SCHEDULE } });
+  await firecrawl().updateMonitor(monitorId, { schedule: { cron: MONITOR_SCHEDULE } });
 }
 
 export async function deleteWatchMonitor(monitorId: string) {

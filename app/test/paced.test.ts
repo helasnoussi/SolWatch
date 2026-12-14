@@ -22,28 +22,28 @@ describe("runPaced", () => {
   it("spaces calls by the gap, counted from the list call", async () => {
     const c = clock();
     const started = await runPaced([c.task(), c.task(), c.task()], {
-      gapMs: 21_000,
-      budgetMs: 110_000,
+      gapMs: 30_000,
+      budgetMs: 130_000,
       startedAt: 0,
       now: c.now,
       sleep: c.sleep,
     });
     expect(started).toBe(3);
-    expect(c.startedAt).toEqual([21_000, 42_000, 63_000]);
+    expect(c.startedAt).toEqual([30_000, 60_000, 90_000]);
   });
 
   it("leaves the rest for the next run once the budget is used", async () => {
     const c = clock();
     const tasks = Array.from({ length: 8 }, () => c.task());
     const started = await runPaced(tasks, {
-      gapMs: 21_000,
-      budgetMs: 110_000,
+      gapMs: 30_000,
+      budgetMs: 130_000,
       startedAt: 0,
       now: c.now,
       sleep: c.sleep,
     });
-    expect(started).toBe(5);
-    expect(c.startedAt.at(-1)).toBe(105_000);
+    expect(started).toBe(4);
+    expect(c.startedAt.at(-1)).toBe(120_000);
   });
 
   it("keeps going after a failed task", async () => {
