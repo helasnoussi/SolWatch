@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/monitors", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({}));
 
-const { planMonitorAssignments, planMonitorCleanup } = await import("@/lib/shared-monitors");
+const { planMissingMonitors, planMonitorAssignments, planMonitorCleanup } = await import("@/lib/shared-monitors");
 const { groupByUrl } = await import("@/lib/watch-groups");
 
 const A = "https://solana.com/news";
@@ -107,5 +107,29 @@ describe("monitor cleanup against what Firecrawl really runs", () => {
       NOW,
     );
     expect(plan.reschedule).toEqual([]);
+  });
+});
+
+describe("monitors for pages that never got one", () => {
+  const ANZA = "https://www.anza.xyz/blog";
+  const DRIFT = "https://www.drift.trade/updates";
+  const STATUS = "https://status.solana.com";
+  const watches = [
+    { id: "w1", url: A, active: true, firecrawl_monitor_id: "m1" },
+    { id: "w2", url: ANZA, active: true, firecrawl_monitor_id: null },
+    { id: "w3", url: ANZA, active: false, firecrawl_monitor_id: null },
+    { id: "w4", url: DRIFT, active: false, firecrawl_monitor_id: null },
+    { id: "w5", url: STATUS, active: true, firecrawl_monitor_id: null },
+    { id: "w6", url: B, active: true, firecrawl_monitor_id: null },
+  ];
+
+  it("gives one to each actively watched page without one, never to API sources", () => {
+    expect(planMissingMonitors(watches, 1, 25)).toEqual([ANZA, B]);
+  });
+
+  it("stays within the monitor cap", () => {
+    expect(planMissingMonitors(watches, 24, 25)).toEqual([ANZA]);
+    expect(planMissingMonitors(watches, 25, 25)).toEqual([]);
+    expect(planMissingMonitors(watches, 30, 25)).toEqual([]);
   });
 });

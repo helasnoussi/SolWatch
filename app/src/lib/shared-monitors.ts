@@ -94,6 +94,19 @@ export function planMonitorAssignments(watches: MonitorWatch[]) {
   return assign;
 }
 
+/**
+ * Pure: URLs someone actively watches that have no monitor yet (added before
+ * monitors existed, or the creation failed), within the monitor cap. Sources
+ * read through an API never get one.
+ */
+export function planMissingMonitors(watches: MonitorWatch[], liveMonitors: number, max: number): string[] {
+  const missing = groupByUrl(watches)
+    .filter((group) => group.some((w) => w.active) && group.every((w) => !w.firecrawl_monitor_id))
+    .map((group) => group[0].url)
+    .filter((url) => !isApiSource(url));
+  return missing.slice(0, Math.max(0, max - liveMonitors));
+}
+
 export type ListedMonitor = Pick<Monitor, "id" | "status" | "createdAt"> & {
   schedule?: Pick<Monitor["schedule"], "cron">;
 };
@@ -126,13 +139,21 @@ export function planMonitorCleanup(monitors: ListedMonitor[], watches: MonitorWa
   return { remove, status, reschedule };
 }
 
+/** Base URL Firecrawl calls back (webhook), outside a request. */
+function productionUrl(): string | undefined {
+  if (process.env.APP_URL) return process.env.APP_URL;
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return host ? `https://${host}` : undefined;
+}
+
 /**
  * Idempotent, run by the daily cron: one monitor per URL, no orphan monitor
  * spending credits, each monitor active iff someone actively watches its URL,
- * every monitor on the current FIRECRAWL_MONITOR_SCHEDULE.
+ * every monitor on the current FIRECRAWL_MONITOR_SCHEDULE, and a monitor for
+ * every actively watched page that has none.
  * What fails (credits, rate limit) is simply retried on the next run.
  */
-export async function reconcileMonitors() {
+export async function reconcileMonitors(appUrl = productionUrl()) {
   // List first: a monitor created after this point is not touched.
   const monitors = await listSolWatchMonitors();
   const listedAt = Date.now();
@@ -153,7 +174,11 @@ export async function reconcileMonitors() {
   const failures: string[] = [];
   let deleted = 0;
   let rescheduled = 0;
-  // Deletions first (they stop credit spending), then pauses, then schedules.
+  let created = 0;
+  const liveMonitors = monitors.filter((m) => m.status !== "deleted").length - plan.remove.length;
+  const missing = appUrl ? planMissingMonitors(watches, liveMonitors, MAX_LIVE_MONITORS) : [];
+  // Deletions first (they stop credit spending), then pauses, then schedules,
+  // then monitors for pages that never got one.
   const tasks = [
     ...plan.remove.map(
       (id) => () =>
@@ -176,6 +201,16 @@ export async function reconcileMonitors() {
           (e: unknown) => failures.push(`reschedule ${id}: ${String(e)}`.slice(0, 200)),
         ),
     ),
+    ...missing.map(
+      (url) => () =>
+        createWatchMonitor(url, appUrl!)
+          .then(async (monitorId) => {
+            const { error: e } = await admin.from("watches").update({ firecrawl_monitor_id: monitorId }).eq("url", url);
+            if (e) throw new Error(e.message);
+            created++;
+          })
+          .catch((e: unknown) => failures.push(`create ${url}: ${String(e)}`.slice(0, 200))),
+    ),
   ];
   const started = await runPaced(tasks, {
     gapMs: MONITOR_CALL_GAP_MS,
@@ -189,6 +224,7 @@ export async function reconcileMonitors() {
     deleted,
     statusChanges: plan.status.length,
     rescheduled,
+    created,
     /** Cron expressions Firecrawl reported at the start of the run, to check schedules converge. */
     schedules: [...new Set(monitors.filter((m) => m.status !== "deleted").map((m) => m.schedule?.cron ?? null))],
     /** Changes left for the next run (time budget reached). */
