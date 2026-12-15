@@ -9,12 +9,40 @@ import { runWatchMonitor } from "@/lib/monitors";
 import { attachMonitor as attachSharedMonitor, syncMonitor } from "@/lib/shared-monitors";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
-import { canAddWatch } from "@/lib/limits";
+import { canAddWatch, watchRoom } from "@/lib/limits";
+import { DAILY_LIMIT_MESSAGE, takeManualAction } from "@/lib/quota";
 import { LINK_TTL_MS, botLink, hashLinkToken, newLinkToken } from "@/lib/telegram-personal";
 
-async function hasRoomForWatch(supabase: Awaited<ReturnType<typeof createSupabaseServer>>, url: string) {
+type Supabase = Awaited<ReturnType<typeof createSupabaseServer>>;
+
+async function watchedUrls(supabase: Supabase) {
   const { data } = await supabase.from("watches").select("url");
-  return canAddWatch((data ?? []).map((w) => w.url as string), url);
+  return (data ?? []).map((w) => w.url as string);
+}
+
+/**
+ * The signed-in user's id when `url` fits their page limits, else null.
+ * Guests (anonymous sign-in) cannot add pages of their own: see ownPagesAllowed.
+ */
+async function roomForWatch(supabase: Supabase, url: string): Promise<string | null> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  return canAddWatch(await watchedUrls(supabase), url, user.is_anonymous ?? false) ? user.id : null;
+}
+
+/**
+ * Watches are written with the secret key only (no insert/update policy, see
+ * supabase/007_guest_limits.sql), after the limits were checked here.
+ */
+async function insertWatch(userId: string, url: string, label: string) {
+  const { data: watch } = await createSupabaseAdmin()
+    .from("watches")
+    .insert({ user_id: userId, url, label })
+    .select("id, url, label")
+    .single();
+  if (watch) await attachMonitor(watch);
 }
 
 async function appUrl() {
@@ -33,10 +61,9 @@ export async function addWatch(formData: FormData) {
   const source = pastedSource(pasted);
   const url = source.url;
   const label = String(formData.get("label") ?? "").trim() || source.label;
-  const supabase = await createSupabaseServer();
-  if (!(await hasRoomForWatch(supabase, url))) return;
-  const { data: watch } = await supabase.from("watches").insert({ url, label }).select("id, url, label").single();
-  if (watch) await attachMonitor(watch);
+  const userId = await roomForWatch(await createSupabaseServer(), url);
+  if (!userId) return;
+  await insertWatch(userId, url, label);
   revalidatePath("/dashboard");
 }
 
@@ -44,23 +71,24 @@ export async function addWatch(formData: FormData) {
 export async function addSuggestedWatch(url: string) {
   const source = SUGGESTED_SOURCES.find((s) => s.url === url);
   if (!source) return;
-  const supabase = await createSupabaseServer();
-  if (!(await hasRoomForWatch(supabase, source.url))) return;
-  const { data: watch } = await supabase
-    .from("watches")
-    .insert({ url: source.url, label: source.label })
-    .select("id, url, label")
-    .single();
-  if (watch) await attachMonitor(watch);
+  const userId = await roomForWatch(await createSupabaseServer(), source.url);
+  if (!userId) return;
+  await insertWatch(userId, source.url, source.label);
   revalidatePath("/dashboard");
 }
 
 export async function toggleWatch(id: string, active: boolean) {
   const supabase = await createSupabaseServer();
-  const { data: watch } = await supabase
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+  // Secret key (no update policy): only the owner's own row, only `active`.
+  const { data: watch } = await createSupabaseAdmin()
     .from("watches")
-    .update({ active })
+    .update({ active: Boolean(active) })
     .eq("id", id)
+    .eq("user_id", user.id)
     .select("firecrawl_monitor_id")
     .maybeSingle();
   if (watch?.firecrawl_monitor_id) await syncMonitor(watch.firecrawl_monitor_id);
@@ -79,16 +107,23 @@ export async function deleteWatch(id: string) {
   revalidatePath("/dashboard");
 }
 
-/** Adds a watch on our own demo blog so a judge can trigger a change end to end. */
-export async function watchDemoBlog(origin: string) {
+/**
+ * Adds a watch on our own demo blog so a judge can trigger a change end to end.
+ * The address is worked out here, never taken from the browser: a client could
+ * otherwise pass any site as `origin` and get a page of its own past the limits.
+ */
+export async function watchDemoBlog() {
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const supabase = await createSupabaseServer();
-  if (!(await hasRoomForWatch(supabase, `${origin}/demo`))) return;
-  const { data: watch } = await supabase
-    .from("watches")
-    .insert({ url: `${origin}/demo`, label: "Quillfern Finance blog (demo)" })
-    .select("id, url, label")
-    .single();
-  if (watch) await attachMonitor(watch);
+  // Open to guests too: the demo blog is how anyone tries SolWatch end to end.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+  const urls = await watchedUrls(supabase);
+  if (watchRoom(urls).full || urls.includes(`${origin}/demo`)) return;
+  await insertWatch(user.id, `${origin}/demo`, "Quillfern Finance blog (demo)");
   revalidatePath("/dashboard");
 }
 
@@ -107,18 +142,20 @@ const DEMO_POSTS = [
   },
 ];
 
-/** Publishes the next fictional announcement on the demo blog. */
-export async function publishDemoPost() {
+/** Publishes the next fictional announcement on the demo blog (counts as a manual action). */
+export async function publishDemoPost(): Promise<{ ok: boolean; message: string }> {
   const supabase = await createSupabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) return { ok: false, message: "Please sign in again." };
+  if (!(await takeManualAction(user.id))) return { ok: false, message: DAILY_LIMIT_MESSAGE };
   const admin = createSupabaseAdmin();
   const { count } = await admin.from("demo_posts").select("*", { count: "exact", head: true });
   const post = DEMO_POSTS[((count ?? 1) - 1) % DEMO_POSTS.length];
   await admin.from("demo_posts").insert(post);
   revalidatePath("/demo");
+  return { ok: true, message: "Announcement published on the demo blog. Press Check now to let the agent read it." };
 }
 
 /**
@@ -133,6 +170,10 @@ export async function runMonitorNow(id: string) {
     .eq("id", id)
     .maybeSingle();
   if (!watch?.firecrawl_monitor_id) return { ok: false, message: "Monitor unavailable." };
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user || !(await takeManualAction(user.id))) return { ok: false, message: DAILY_LIMIT_MESSAGE };
   try {
     await runWatchMonitor(watch.firecrawl_monitor_id);
     return { ok: true, message: "Monitor running on Firecrawl… an alert will appear here if the page changed." };
