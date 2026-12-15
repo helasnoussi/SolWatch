@@ -10,6 +10,7 @@ import { attachMonitor as attachSharedMonitor, syncMonitor } from "@/lib/shared-
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { canAddWatch } from "@/lib/limits";
+import { LINK_TTL_MS, botLink, hashLinkToken, newLinkToken } from "@/lib/telegram-personal";
 
 async function hasRoomForWatch(supabase: Awaited<ReturnType<typeof createSupabaseServer>>, url: string) {
   const { data } = await supabase.from("watches").select("url");
@@ -155,6 +156,48 @@ export async function setLanguage(language: string) {
   await supabase
     .from("profiles")
     .upsert({ user_id: user.id, language, updated_at: new Date().toISOString() });
+  revalidatePath("/dashboard");
+}
+
+/**
+ * Starts linking Telegram: returns the bot link holding a one-time token
+ * (valid 15 minutes). The account is linked once the user presses Start.
+ */
+export async function connectTelegram(): Promise<string | null> {
+  const supabase = await createSupabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const token = newLinkToken();
+  const { error } = await createSupabaseAdmin()
+    .from("telegram_links")
+    .upsert({
+      user_id: user.id,
+      link_token_hash: hashLinkToken(token),
+      link_expires_at: new Date(Date.now() + LINK_TTL_MS).toISOString(),
+    });
+  if (error) {
+    console.error("Telegram link not created:", error.message);
+    return null;
+  }
+  return botLink(token);
+}
+
+/** Whether the signed-in user has linked a Telegram chat (RLS: own row only). */
+export async function telegramConnected(): Promise<boolean> {
+  const supabase = await createSupabaseServer();
+  const { data } = await supabase.from("telegram_links").select("chat_id").maybeSingle();
+  return Boolean(data?.chat_id);
+}
+
+export async function disconnectTelegram() {
+  const supabase = await createSupabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+  await createSupabaseAdmin().from("telegram_links").delete().eq("user_id", user.id);
   revalidatePath("/dashboard");
 }
 

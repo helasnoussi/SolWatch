@@ -8,6 +8,7 @@ import { LANGUAGES, isLanguageCode, type LanguageCode } from "./languages";
 import { OFFICIAL_SOURCES } from "./suggested-sources";
 import { createSupabaseAdmin } from "./supabase/admin";
 import { postToChannel } from "./telegram-channel";
+import { notifyWatchers } from "./telegram-personal";
 import { isApiSource, readApiSource } from "./api-sources";
 
 export type Watch = {
@@ -200,6 +201,14 @@ export async function checkUrl(
         category: verdict.category,
         publishedOn,
         detectedAt,
+        proof: proof ? `/proof/${proof}` : null,
+      });
+      await notifyWatchers(group, {
+        url,
+        title: verdict.title,
+        summary: verdict.summary,
+        severity: verdict.severity,
+        category: verdict.category,
         proof: proof ? `/proof/${proof}` : null,
       });
       await db

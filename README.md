@@ -56,6 +56,7 @@ To follow real protocols, open **Suggested official Solana sources** and add Sol
 6. **Ask.** A voice analyst built on ElevenAgents (Claude Haiku + the same voice) answers questions such as "any critical alerts this week?". It receives only the signed-in user's alerts, read with their session under RLS, and speaks in their language. It hangs up by itself when the user says stop or goodbye, or after 20 seconds of silence. Config: `app/scripts/agent.mts`.
 7. **Verify.** Anyone can open `/proof/<transaction signature>`: the page reads the transaction directly from Solana and re-hashes the alert text in the browser to show it was not altered. Alerts about the official sources are public: [`/alerts`](https://sol-watch-phi.vercel.app/alerts) lists the latest ones, and their proof pages show the alert text, so a shared proof link says what it proves. Alerts logged before 2026-12-10 have their own Alert account and keep working at `/proof/<alert PDA>`.
 8. **Broadcast.** New English alerts about the official sources are also posted to the public Telegram channel [@SolWatchAlerts](https://t.me/SolWatchAlerts), with the source and the proof link. Alerts about an item published more than 7 days earlier are not posted, so a page that resurfaces old posts does not flood the channel. The channel is optional: without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHANNEL`, nothing is sent, and a Telegram outage never blocks an alert (`app/src/lib/telegram-channel.ts`).
+9. **Personal alerts on Telegram.** In the dashboard, **Get alerts on Telegram** opens [@SolWatchAppBot](https://t.me/SolWatchAppBot) with a one-time link (valid 15 minutes, only its SHA-256 is stored); pressing Start links the account. Every new alert about the user's own watches then also arrives as a private message, in their alert language, with the proof link. `/stop`, **Disconnect** or blocking the bot unlinks it (`app/src/lib/telegram-personal.ts`, webhook `app/src/app/api/telegram/webhook`).
 9. **Sell to other agents.** Other AI agents can buy the verified alert feed per call with [x402](https://www.x402.org) payments in USDC on Solana (see below).
 
 ## Pay-per-call feed for AI agents (x402)
@@ -109,7 +110,7 @@ If you deploy your own copy, update the program ID (`anchor keys sync`), copy th
 
 ### 2. Supabase
 
-1. Create a project, open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/002_profiles.sql`](supabase/002_profiles.sql), [`supabase/003_monitors.sql`](supabase/003_monitors.sql), [`supabase/004_published_on.sql`](supabase/004_published_on.sql) and [`supabase/005_source_snapshots.sql`](supabase/005_source_snapshots.sql).
+1. Create a project, open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/002_profiles.sql`](supabase/002_profiles.sql), [`supabase/003_monitors.sql`](supabase/003_monitors.sql), [`supabase/004_published_on.sql`](supabase/004_published_on.sql), [`supabase/005_source_snapshots.sql`](supabase/005_source_snapshots.sql) and [`supabase/006_telegram_links.sql`](supabase/006_telegram_links.sql).
 2. **Authentication → Sign In / Providers**: enable anonymous sign-ins (the "Try it instantly" button).
 3. **Authentication → URL Configuration**: set the Site URL to your app URL and add `<app URL>/auth/callback` to the redirect URLs. For Vercel preview deployments, also add `https://*-<vercel team>.vercel.app/auth/callback`.
 4. **Authentication → Emails → SMTP Settings**: enable custom SMTP. Supabase's built-in mailer sends only to members of your Supabase team, at most 2 emails per hour, so other people never receive their sign-in link. Any SMTP provider works; the live demo uses the free Brevo plan (`smtp-relay.brevo.com`, port 587, login and SMTP key from Brevo → SMTP & API, a verified sender address). Then raise the email limit in **Authentication → Rate Limits** if needed.
@@ -158,6 +159,8 @@ printf '%s' "$(openssl rand -hex 32)" | npx vercel env add CRON_SECRET productio
 
 `app/vercel.json` runs `/api/cron/check` every day at 08:00 UTC. For the 10-minute API sources check, create a job on an external cron service (for example [cron-job.org](https://cron-job.org), free) that sends `GET https://<your app>/api/status-check` every 10 minutes with the header `Authorization: Bearer <CRON_SECRET>`. The `API sources check` workflow runs the same call by hand from the Actions tab (it needs the secret in the repository: `gh secret set CRON_SECRET`; change the production URL in `.github/workflows/network-status.yml` for your own deployment). To run it by hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://<your app>/api/cron/check`.
 
+For personal Telegram alerts, set `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 32`) next to `TELEGRAM_BOT_TOKEN`, deploy, then register the bot's webhook and commands once: `curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<your app>/api/telegram/setup`.
+
 ## Security notes
 
 - Row Level Security on every table: users only see their own watches, alerts and audio files (private bucket, signed URLs).
@@ -166,7 +169,7 @@ printf '%s' "$(openssl rand -hex 32)" | npx vercel env add CRON_SECRET productio
 - Cost guards: one page per suggested source per user (13), at most 5 of them outside the official sources (official sources are shared: one scrape or API read for everyone), one check per page every 15 seconds, 25 monitors in total (one per distinct URL, `FIRECRAWL_MAX_MONITORS`), each re-scraped every 12 hours, and no monitor left running for a page nobody actively watches. Sources read through an API never get a monitor.
 - Only hashes are written on-chain; the agent wallet holds devnet SOL and devnet USDC only.
 - The paid feed exposes only alerts about public sources, never a user's own watch list. The public `/alerts` page and proof pages show only alerts about the official sources SolWatch suggests (not the demo blog), with no information about who watches them.
-- The Telegram channel follows the same rule as `/alerts`: only alerts about current official sources, never a user's own pages or the demo blog. The bot only posts; it reads no messages.
+- The Telegram channel follows the same rule as `/alerts`: only alerts about current official sources, never a user's own pages or the demo blog. In private chats the bot only reads `/start <token>` and `/stop`; its webhook checks Telegram's secret header (`TELEGRAM_WEBHOOK_SECRET`), and a chat gets only the alerts of the account it is linked to.
 - Vercel Web Analytics counts page views without cookies, and query strings are stripped before sending (`app/src/app/analytics.tsx`).
 
 ## License
