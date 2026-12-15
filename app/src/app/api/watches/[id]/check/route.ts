@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkUrl, type Watch } from "@/lib/pipeline";
+import { DAILY_LIMIT_MESSAGE, takeManualAction } from "@/lib/quota";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
@@ -34,6 +35,11 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/watches/[i
       { status: "error", error: "Please wait a few seconds between two checks of the same page." },
       { status: 429 },
     );
+  }
+
+  // And at most MAX_MANUAL_ACTIONS manual checks per account per day.
+  if (!(await takeManualAction(user.id))) {
+    return NextResponse.json({ status: "error", error: DAILY_LIMIT_MESSAGE }, { status: 429 });
   }
 
   // Admin read: the other watchers' rows are not visible to this user.

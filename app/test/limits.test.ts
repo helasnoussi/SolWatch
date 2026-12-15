@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_OWN_PAGES, MAX_WATCHES, canAddWatch, isOwnPage, watchRoom } from "@/lib/limits";
+import { MAX_OWN_PAGES, MAX_WATCHES, canAddWatch, isOwnPage, ownPagesAllowed, watchRoom } from "@/lib/limits";
 import { SUGGESTED_SOURCES } from "@/lib/suggested-sources";
 
 const official = SUGGESTED_SOURCES.map((s) => s.url);
@@ -28,5 +28,13 @@ describe("pages per account", () => {
     expect(watchRoom(urls).full).toBe(true);
     expect(canAddWatch(urls.slice(1), urls[0])).toBe(true);
     expect(canAddWatch(urls, official[0])).toBe(false);
+  });
+
+  it("gives guest accounts official sources only", () => {
+    expect(ownPagesAllowed(true)).toBe(0);
+    expect(watchRoom([], true)).toEqual({ full: false, ownFull: true });
+    expect(canAddWatch([], "https://example.com/blog", true)).toBe(false);
+    expect(canAddWatch([], official[0], true)).toBe(true);
+    expect(canAddWatch([], "https://example.com/blog", false)).toBe(true);
   });
 });

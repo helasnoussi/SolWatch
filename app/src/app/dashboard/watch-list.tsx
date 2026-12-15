@@ -16,9 +16,15 @@ export type WatchRow = {
   firecrawl_monitor_id: string | null;
 };
 
-export function WatchList({ watches, demoUrl }: { watches: WatchRow[]; demoUrl: string }) {
+export function WatchList({ watches, demoUrl, guest }: { watches: WatchRow[]; demoUrl: string; guest: boolean }) {
   if (watches.length === 0) {
-    return <p className="mt-4 text-sm text-muted">No pages yet. Add a protocol blog or announcements page (up to 5).</p>;
+    return (
+      <p className="mt-4 text-sm text-muted">
+        {guest
+          ? "No pages yet. Follow an official source above, or try the demo blog."
+          : "No pages yet. Add a protocol blog or announcements page (up to 5), or an official source above."}
+      </p>
+    );
   }
   return (
     <ul className="mt-4 space-y-2">
@@ -40,6 +46,10 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
     try {
       const res = await fetch(`/api/watches/${watch.id}/check`, { method: "POST" });
       const body = await res.json();
+      if (res.status === 429) {
+        setResult(body.error ?? "Please wait before checking again.");
+        return;
+      }
       if (body.status === "alert") window.dispatchEvent(new CustomEvent(ALERT_EVENT, { detail: body.alertId }));
       setResult(
         body.status === "alert"
@@ -90,7 +100,12 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
         </button>
         {isDemo && (
           <button
-            onClick={() => startTransition(() => publishDemoPost())}
+            onClick={() =>
+              startTransition(async () => {
+                const r = await publishDemoPost();
+                setResult(r.message);
+              })
+            }
             disabled={pending}
             className="rounded-full bg-sol-green/15 px-3 py-1 text-sol-green hover:bg-sol-green/25 disabled:opacity-60"
           >
