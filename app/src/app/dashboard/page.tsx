@@ -10,6 +10,7 @@ import { addWatch, signOut, watchDemoBlog } from "./actions";
 import { AlertFeed, type AlertRow } from "./alert-feed";
 import { LanguageSelect } from "./language-select";
 import { SuggestedSources } from "./suggested-sources";
+import { TelegramConnect } from "./telegram-connect";
 import { VoiceAgent } from "./voice-agent";
 import { WatchList, type WatchRow } from "./watch-list";
 
@@ -32,10 +33,11 @@ export default async function Dashboard() {
   // First visit: copy a few proven sample alerts so the feed is never empty.
   if (user) await seedSampleAlerts(user, origin);
 
-  const [{ data: watches }, { data: alerts }, { data: profile }, stats] = await Promise.all([
+  const [{ data: watches }, { data: alerts }, { data: profile }, { data: telegram }, stats] = await Promise.all([
     supabase.from("watches").select("*").order("created_at"),
     supabase.from("alerts").select("*").order("created_at", { ascending: false }).limit(30),
     supabase.from("profiles").select("language").maybeSingle(),
+    supabase.from("telegram_links").select("chat_id").maybeSingle(),
     loadStats(),
   ]);
 
@@ -130,6 +132,9 @@ export default async function Dashboard() {
           </div>
           <div className="mt-3">
             <VoiceAgent language={profile?.language ?? "en"} />
+          </div>
+          <div className="mt-3">
+            <TelegramConnect connected={Boolean(telegram?.chat_id)} />
           </div>
           <AlertFeed userId={user!.id} initialAlerts={initialAlerts} />
         </section>

@@ -2,6 +2,7 @@ import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "./categories";
 import { isOlderPost } from "./published";
 import { siteUrl } from "./site";
 import { SUGGESTED_SOURCES } from "./suggested-sources";
+import { escapeHtml, sendTelegramMessage } from "./telegram-bot";
 
 /** Pages whose alerts go to the public channel: current official sources only. */
 const CHANNEL_SOURCES = new Map<string, string>(SUGGESTED_SOURCES.map((s) => [s.url, s.label]));
@@ -31,9 +32,7 @@ export function isChannelAlert(a: ChannelAlert): boolean {
   );
 }
 
-const SEVERITY_MARK: Record<number, string> = { 1: "🔵", 2: "🟠", 3: "🔴" };
-
-const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export const SEVERITY_MARK: Record<number, string> = { 1: "🔵", 2: "🟠", 3: "🔴" };
 
 /** Pure: the channel post, in Telegram's HTML formatting. */
 export function channelPost(a: ChannelAlert, site: string): string {
@@ -60,17 +59,7 @@ export async function postToChannel(a: ChannelAlert): Promise<void> {
   const channel = process.env.TELEGRAM_CHANNEL;
   if (!token || !channel || !isChannelAlert(a)) return;
   try {
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        chat_id: channel,
-        text: channelPost(a, siteUrl()),
-        parse_mode: "HTML",
-        link_preview_options: { is_disabled: true },
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
+    const res = await sendTelegramMessage(channel, channelPost(a, siteUrl()));
     if (!res.ok) console.error("Telegram channel post failed:", res.status, (await res.text()).slice(0, 300));
   } catch (e) {
     console.error("Telegram channel post failed:", e instanceof Error ? e.message : e);
