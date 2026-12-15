@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { TELEGRAM_CHANNEL_URL } from "@/lib/site";
 import { SOLWATCH_PROGRAM_ADDRESS, explorerAddress } from "@/lib/solana/program";
 
 const steps = [
@@ -72,6 +73,34 @@ export default function Home() {
             <p className="mt-4 text-xs text-sol-purple">{s.by}</p>
           </div>
         ))}
+      </section>
+
+      <section className="mt-4 rounded-2xl border border-border bg-surface p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
+        <div>
+          <div className="font-mono text-xs text-sol-green">On Telegram</div>
+          <h2 className="mt-2 text-lg font-semibold">Get the alerts where you already read</h2>
+          <p className="mt-2 max-w-xl text-sm text-muted">
+            Follow the public channel for alerts about official Solana sources: validator releases, network status,
+            governance forums and news. Or connect the bot from your dashboard to get the alerts of your own pages, in
+            your language, as private messages.
+          </p>
+        </div>
+        <div className="mt-4 flex shrink-0 flex-wrap gap-2 sm:mt-0 sm:flex-col">
+          <a
+            href={TELEGRAM_CHANNEL_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-full bg-sol-purple px-4 py-2 text-center text-sm font-medium text-white hover:bg-sol-violet"
+          >
+            Join @SolWatchAlerts
+          </a>
+          <Link
+            href="/login"
+            className="rounded-full border border-border px-4 py-2 text-center text-sm font-medium hover:border-sol-green"
+          >
+            Personal alerts
+          </Link>
+        </div>
       </section>
 
       <section className="mt-4 rounded-2xl border border-border bg-surface p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">

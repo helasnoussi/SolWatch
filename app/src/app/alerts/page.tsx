@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
 import { pickPublicAlerts, type PublicAlert, type PublicAlertRow } from "@/lib/public-alerts";
+import { TELEGRAM_CHANNEL_URL } from "@/lib/site";
 import { OFFICIAL_SOURCES } from "@/lib/suggested-sources";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 
@@ -78,7 +79,7 @@ export default async function PublicAlertsPage() {
       <div className="mt-6 rounded-2xl border border-border bg-surface p-4 text-sm sm:flex sm:items-center sm:justify-between sm:gap-4">
         <p className="text-muted">
           Get these alerts spoken aloud, in your language, the moment a page changes. Or follow them on{" "}
-          <a href="https://t.me/SolWatchAlerts" target="_blank" rel="noreferrer" className="text-sol-green hover:underline">
+          <a href={TELEGRAM_CHANNEL_URL} target="_blank" rel="noreferrer" className="text-sol-green hover:underline">
             Telegram
           </a>
           .
