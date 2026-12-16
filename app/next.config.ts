@@ -11,9 +11,10 @@ const supabaseWs = supabase.replace(/^https:/, "wss:");
 const elevenLabs = "https://api.elevenlabs.io wss://api.elevenlabs.io https://*.elevenlabs.io wss://*.elevenlabs.io";
 
 /**
- * Report-only for now: violations show in the browser console without
- * blocking anything. Switch the header to Content-Security-Policy once the
- * dashboard, voice agent and login run clean.
+ * Enforced since 2026-12-16, after a report-only run on the dashboard, alert
+ * audio, voice agent, login and proof pages showed no violations from the app.
+ * Browser wallet extensions (Brave Wallet, MetaMask) inject scripts that need
+ * 'unsafe-eval'; they are blocked on SolWatch, which uses no in-page wallet.
  */
 const csp = [
   "default-src 'self'",
@@ -33,8 +34,9 @@ const csp = [
 ].join("; ");
 
 const securityHeaders = [
-  { key: "Content-Security-Policy-Report-Only", value: csp },
-  // Enforced now: no SolWatch page is meant to be framed (clickjacking).
+  { key: "Content-Security-Policy", value: csp },
+  // No SolWatch page is meant to be framed (clickjacking); also covers
+  // browsers that ignore frame-ancestors.
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   // Proof and dashboard URLs carry ids: send only the origin to other sites.
