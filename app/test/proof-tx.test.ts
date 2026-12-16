@@ -36,13 +36,15 @@ function eventLog(over: { registry?: Address; summaryHash?: Uint8Array } = {}) {
   return `Program data: ${getBase64Decoder().decode(bytes)}`;
 }
 
-function tx(over: { err?: unknown; logs?: string[]; data?: string; program?: string } = {}): JsonTransaction {
+function tx(
+  over: { err?: unknown; logs?: string[]; data?: string; program?: string; registry?: Address } = {},
+): JsonTransaction {
   return {
     blockTime: 1_796_900_005,
-    meta: { err: over.err ?? null, logMessages: over.logs ?? [eventLog()] },
+    meta: { err: over.err ?? null, logMessages: over.logs ?? [eventLog({ registry: over.registry })] },
     transaction: {
       message: {
-        accountKeys: [AGENT, REGISTRY, over.program ?? SOLWATCH_PROGRAM_ADDRESS],
+        accountKeys: [AGENT, over.registry ?? REGISTRY, over.program ?? SOLWATCH_PROGRAM_ADDRESS],
         instructions: [
           {
             programIdIndex: 2,
@@ -83,5 +85,11 @@ describe("proof from a record_alert transaction", () => {
     expect(parseRecordAlertTransaction(tx({ program: "11111111111111111111111111111111" }))).toBeNull();
     const legacy = base58(getLogAlertInstructionDataEncoder().encode({ args }));
     expect(parseRecordAlertTransaction(tx({ data: legacy }))).toBeNull();
+  });
+
+  it("rejects an alert recorded in someone else's registry", () => {
+    // Anyone can create a registry and record_alert into it: the transaction
+    // succeeds on-chain, but it is not a SolWatch proof.
+    expect(parseRecordAlertTransaction(tx({ registry: OTHER_REGISTRY }))).toBeNull();
   });
 });

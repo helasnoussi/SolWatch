@@ -5,7 +5,7 @@ import { findRegistryPda } from "@/generated/solwatch/src/generated";
 import { CATEGORIES } from "@/lib/categories";
 import { sha256, toHex as toHexNode } from "@/lib/hash";
 import { sha256Hex } from "@/lib/sha256-web";
-import { SOLWATCH_PROGRAM_ADDRESS, findAlertPda, toHex } from "@/lib/solana/program";
+import { OFFICIAL_REGISTRIES, SOLWATCH_PROGRAM_ADDRESS, findAlertPda, toHex } from "@/lib/solana/program";
 
 // Real accounts on Solana devnet, see the README "Deployments" table.
 const AGENT = address("B7ZDvZfrBsX4iMt7fzVYjESie2zd6VB21iG8ohTAwo8K");
@@ -19,6 +19,10 @@ describe("on-chain proof", () => {
   it("derives the agent registry PDA that exists on devnet", async () => {
     const [registry] = await findRegistryPda({ authority: AGENT });
     expect(registry).toBe(REGISTRY);
+  });
+
+  it("only vouches for the agent registry", () => {
+    expect(OFFICIAL_REGISTRIES).toEqual([REGISTRY]);
   });
 
   it("derives Alert PDAs that exist on devnet (index 1 and 14)", async () => {
