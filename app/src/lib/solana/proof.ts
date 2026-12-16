@@ -18,7 +18,7 @@ import {
   getAlertRecordedEventDecoder,
   getRecordAlertInstructionDataDecoder,
 } from "@/generated/solwatch/src/generated";
-import { SOLWATCH_PROGRAM_ADDRESS } from "./program";
+import { SOLWATCH_PROGRAM_ADDRESS, isOfficialRegistry } from "./program";
 
 export type Proof = {
   /** "account": legacy Alert PDA; "transaction": AlertRecorded event. */
@@ -34,11 +34,16 @@ export type Proof = {
   summaryHash: ReadonlyUint8Array;
 };
 
-/** `id` is an Alert account address (legacy) or a transaction signature. */
+/**
+ * `id` is an Alert account address (legacy) or a transaction signature.
+ * Returns null unless the alert was written to an official SolWatch registry:
+ * anyone can create their own registry in the program and record anything.
+ */
 export async function loadProof(rpc: Rpc<SolanaRpcApi>, id: string): Promise<Proof | null> {
   if (isAddress(id)) {
     const account = await fetchMaybeAlert(rpc, id);
     if (!account.exists || account.programAddress !== SOLWATCH_PROGRAM_ADDRESS) return null;
+    if (!isOfficialRegistry(account.data.registry)) return null;
     const a = account.data;
     return {
       kind: "account",
@@ -79,8 +84,8 @@ export type JsonTransaction = {
 
 /**
  * Extracts the record_alert call of a successful transaction. The program only
- * accepts it when signed by the registry authority, so a successful call is
- * the proof; the event adds the index and the on-chain clock.
+ * accepts it when signed by the registry authority, so a successful call to an
+ * official registry is the proof; the event adds the index and the on-chain clock.
  */
 export function parseRecordAlertTransaction(tx: JsonTransaction): Proof | null {
   if (!tx.meta || tx.meta.err != null) return null;
@@ -93,6 +98,7 @@ export function parseRecordAlertTransaction(tx: JsonTransaction): Proof | null {
 
     const args = getRecordAlertInstructionDataDecoder().decode(data).args;
     const registry = accountKeys[ix.accounts[1]] as Address;
+    if (!isOfficialRegistry(registry)) continue;
     const event = findEvent(tx.meta.logMessages ?? [], registry, args.summaryHash);
     const loggedAt = event?.loggedAt ?? (tx.blockTime == null ? null : BigInt(tx.blockTime));
     if (loggedAt == null) return null;
