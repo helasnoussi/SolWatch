@@ -1,5 +1,6 @@
 import "server-only";
 import { createSupabaseAdmin } from "./supabase/admin";
+import { GUEST_BUDGETS, takeDailyBudget } from "./quota";
 import { speak } from "./voice";
 
 const BUCKET = "alert-audio";
@@ -23,8 +24,9 @@ export const spokenText = (alert: Pick<VoiceAlert, "title" | "summary">) => `${a
  * Voices are no longer generated for every alert: only the ones someone plays
  * cost ElevenLabs credits. When another alert already has a voice for the exact
  * same text, its file is copied instead of paying for a second one.
+ * New voices for guests come out of a daily budget shared by all guests.
  */
-export async function ensureAlertVoice(alert: VoiceAlert): Promise<string> {
+export async function ensureAlertVoice(alert: VoiceAlert, guest: boolean): Promise<string> {
   if (alert.audio_path) return alert.audio_path;
 
   const db = createSupabaseAdmin();
@@ -45,6 +47,9 @@ export async function ensureAlertVoice(alert: VoiceAlert): Promise<string> {
     : false;
 
   if (!copied) {
+    if (guest && !(await takeDailyBudget(GUEST_BUDGETS.newVoices))) {
+      throw new VoiceUnavailable("guest voice budget used up for today");
+    }
     let mp3: Uint8Array;
     try {
       mp3 = await speak(spokenText(alert));
