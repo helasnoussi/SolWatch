@@ -118,7 +118,10 @@ export default function Home() {
       </section>
 
       <footer className="mt-auto pt-16 text-center text-xs text-muted">
-        Program <span className="font-mono">{SOLWATCH_PROGRAM_ADDRESS}</span> · Solana devnet
+        Program <span className="font-mono">{SOLWATCH_PROGRAM_ADDRESS}</span> · Solana devnet ·{" "}
+        <Link href="/privacy" className="hover:underline">
+          Privacy
+        </Link>
       </footer>
     </main>
   );

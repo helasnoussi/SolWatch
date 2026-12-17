@@ -14,6 +14,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <p className="mt-1 text-sm text-muted">Jump in as a guest, or get a magic link by email.</p>
         {error && <p className="mt-4 text-sm text-red-400">That link expired or was already used. Ask for a new one, or try as a guest.</p>}
         <LoginForm />
+        <p className="mt-6 text-xs text-muted">
+          We only use your email to sign you in.{" "}
+          <Link href="/privacy" className="underline hover:text-foreground">
+            Privacy
+          </Link>
+        </p>
       </div>
     </main>
   );
