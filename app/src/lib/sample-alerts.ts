@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { User } from "@supabase/supabase-js";
 import { createSupabaseAdmin } from "./supabase/admin";
 
@@ -39,6 +40,18 @@ export async function seedSampleAlerts(user: User, origin: string) {
   }
 }
 
+/**
+ * The id of a user's copy of a sample alert, the same on every call. Two
+ * dashboard loads racing on a new account insert the same ids, so the second
+ * insert is ignored instead of adding duplicates that the live feed would
+ * announce (jingle and voice) as new alerts.
+ */
+export function sampleCopyId(userId: string, sampleId: string): string {
+  const hex = createHash("sha256").update(`${userId}:${sampleId}`).digest("hex");
+  const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 async function copySamples(db: ReturnType<typeof createSupabaseAdmin>, userId: string, demoUrl: string) {
   const { data: samples, error } = await db.from("alerts").select("*").in("id", SAMPLE_ALERT_IDS);
   if (error) throw error;
@@ -58,9 +71,10 @@ async function copySamples(db: ReturnType<typeof createSupabaseAdmin>, userId: s
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId);
     if ((count ?? 0) >= 5) return; // no room for the demo watch
+    // Upsert: a racing load may have just added it (one watch per user and URL).
     const { data: watch, error: watchError } = await db
       .from("watches")
-      .insert({ user_id: userId, url: demoUrl, label: DEMO_LABEL })
+      .upsert({ user_id: userId, url: demoUrl, label: DEMO_LABEL }, { onConflict: "user_id,url" })
       .select("id")
       .single();
     if (watchError) throw watchError;
@@ -69,17 +83,19 @@ async function copySamples(db: ReturnType<typeof createSupabaseAdmin>, userId: s
 
   const rows = await Promise.all(
     samples.map(async (sample) => {
-      const id = crypto.randomUUID();
+      const id = sampleCopyId(userId, sample.id);
       let audioPath: string | null = null;
       if (sample.audio_path) {
         const target = `${userId}/${id}.mp3`;
         const { error: copyError } = await db.storage.from("alert-audio").copy(sample.audio_path, target);
-        if (copyError) console.error("Sample audio not copied:", copyError);
+        // "Already exists": a racing load copied it first, the file is there.
+        if (copyError && !/exist/i.test(copyError.message)) console.error("Sample audio not copied:", copyError);
         else audioPath = target;
       }
       return { ...sample, id, user_id: userId, watch_id: watchId, audio_path: audioPath };
     }),
   );
-  const { error: insertError } = await db.from("alerts").insert(rows);
+  // Ids already there (a racing load) are skipped: no duplicate, no realtime INSERT.
+  const { error: insertError } = await db.from("alerts").upsert(rows, { onConflict: "id", ignoreDuplicates: true });
   if (insertError) throw insertError;
 }
