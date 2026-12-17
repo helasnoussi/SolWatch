@@ -59,6 +59,8 @@ export function LoginForm() {
     <form onSubmit={onSubmit} className="mt-4 space-y-3">
       <input
         type="email"
+        name="email"
+        autoComplete="email"
         required
         value={email}
         onChange={(e) => setEmail(e.target.value)}

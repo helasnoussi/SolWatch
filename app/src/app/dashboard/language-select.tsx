@@ -10,6 +10,7 @@ export function LanguageSelect({ value }: { value: string }) {
     <label className="flex items-center gap-2 text-xs text-muted">
       Alert language
       <select
+        name="language"
         value={value}
         disabled={pending}
         onChange={(e) => startTransition(() => setLanguage(e.target.value))}

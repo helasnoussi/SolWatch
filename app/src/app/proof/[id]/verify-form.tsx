@@ -31,6 +31,7 @@ export function VerifyForm(props: {
       </p>
       <label className="mt-4 block text-xs text-muted">Alert summary</label>
       <textarea
+        name="summary"
         value={summary}
         onChange={(e) => setSummary(e.target.value)}
         rows={4}
@@ -39,6 +40,7 @@ export function VerifyForm(props: {
       <Badge result={summaryResult} />
       <label className="mt-4 block text-xs text-muted">Watched page URL</label>
       <input
+        name="url"
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-sol-purple"

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LocalTime } from "@/components/local-time";
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
 import { formatPublished, isOlderPost } from "@/lib/published";
 import { explorerTx, proofPath } from "@/lib/solana/program";
@@ -185,6 +186,7 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
       <label className="flex items-center gap-2 text-xs text-muted">
         <input
           type="checkbox"
+          name="read-aloud"
           checked={autoplay}
           onChange={(e) => {
             setAutoplay(e.target.checked);
@@ -221,7 +223,9 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
                   Older post · {formatPublished(a.published_on!)}
                 </span>
               )}
-              <span className="ml-auto text-muted">{new Date(a.created_at).toLocaleString()}</span>
+              <span className="ml-auto text-muted">
+                <LocalTime iso={a.created_at} />
+              </span>
             </div>
             <h3 className="mt-2 font-semibold">{a.title}</h3>
             <p className="mt-1 text-sm text-muted">{a.summary}</p>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { LocalTime } from "@/components/local-time";
 import { deleteWatch, publishDemoPost, runMonitorNow, toggleWatch } from "./actions";
 import { ALERT_EVENT } from "./alert-feed";
 
@@ -83,6 +84,7 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
         <label className="flex shrink-0 items-center gap-1 text-xs text-muted">
           <input
             type="checkbox"
+            name="active"
             checked={watch.active}
             disabled={pending}
             onChange={(e) => startTransition(() => toggleWatch(watch.id, e.target.checked))}
@@ -141,7 +143,11 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
           (watch.last_checked_at
             ? watch.last_status === "live analysis paused"
               ? PAUSED_MESSAGE
-              : `Last check ${new Date(watch.last_checked_at).toLocaleString()} · ${watch.last_status}`
+              : (
+                <>
+                  Last check <LocalTime iso={watch.last_checked_at} /> · {watch.last_status}
+                </>
+              )
             : "Never checked")}
       </p>
     </li>

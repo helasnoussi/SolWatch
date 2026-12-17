@@ -189,6 +189,7 @@ function VoiceAgentPanel({ language }: { language: string }) {
           </button>
           <form onSubmit={sendTyped} className="flex min-w-0 flex-1 gap-2">
             <input
+              name="question"
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               placeholder="Noisy room? Type your question"
