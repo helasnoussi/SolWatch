@@ -25,7 +25,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/alerts/[id
   if (!alert) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   try {
-    const path = await ensureAlertVoice(alert as VoiceAlert);
+    const path = await ensureAlertVoice(alert as VoiceAlert, user.is_anonymous ?? false);
     const { data, error } = await supabase.storage.from("alert-audio").createSignedUrl(path, 60 * 60);
     if (error || !data) throw new Error(`signing audio url: ${error?.message}`);
     return NextResponse.json({ url: data.signedUrl });
