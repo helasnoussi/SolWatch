@@ -20,6 +20,22 @@ function table(name: "alerts" | "watches") {
     in: (_k: string, v: unknown[]) => ((ids = v), Promise.resolve({ data: rows(), error: null })),
     maybeSingle: async () => ({ data: rows()[0] ?? null }),
     then: (resolve: (r: unknown) => void) => resolve({ count: rows().length }),
+    // Like Postgres: an existing row with the same key is kept (alerts: by id, watches: by user and URL).
+    upsert: (input: Record<string, unknown> | Record<string, unknown>[]) => {
+      const same = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+        name === "alerts" ? a.id === b.id : a.user_id === b.user_id && a.url === b.url;
+      const list = (Array.isArray(input) ? input : [input]).map((r) => {
+        const existing = state[name].find((e) => same(e, r));
+        if (existing) return existing;
+        const row = { id: r.id ?? `w${state[name].length}`, ...r };
+        state[name].push(row);
+        return row;
+      });
+      return {
+        select: () => ({ single: async () => ({ data: list[0], error: null }) }),
+        then: (resolve: (r: unknown) => void) => resolve({ error: null }),
+      };
+    },
     insert: (input: Record<string, unknown> | Record<string, unknown>[]) => {
       const list = (Array.isArray(input) ? input : [input]).map((r) => ({ id: r.id ?? `w${state[name].length}`, ...r }));
       state[name].push(...list);
@@ -37,7 +53,11 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: (name: "alerts" | "watches") => table(name),
     storage: {
       from: () => ({
-        copy: async (from: string, to: string) => (state.copies.push([from, to]), { error: null }),
+        copy: async (from: string, to: string) => {
+          if (state.copies.some(([, t]) => t === to)) return { error: { message: "The resource already exists" } };
+          state.copies.push([from, to]);
+          return { error: null };
+        },
       }),
     },
     auth: {
@@ -50,7 +70,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { seedSampleAlerts, SAMPLE_ALERT_IDS } = await import("@/lib/sample-alerts");
+const { seedSampleAlerts, sampleCopyId, SAMPLE_ALERT_IDS } = await import("@/lib/sample-alerts");
 
 const origin = "https://solwatch.test";
 const guest = { id: "guest", app_metadata: {} } as unknown as User;
@@ -98,5 +118,24 @@ describe("sample alerts for new accounts", () => {
     await seedSampleAlerts(guest, origin);
     expect(state.alerts.filter((a) => a.user_id === "guest")).toHaveLength(1);
     expect(state.metadata?.samples_seeded).toBe(true);
+  });
+
+  it("copies the samples once when two first loads race", async () => {
+    await Promise.all([seedSampleAlerts(guest, origin), seedSampleAlerts(guest, origin)]);
+
+    const mine = state.alerts.filter((a) => a.user_id === "guest");
+    expect(mine).toHaveLength(SAMPLE_ALERT_IDS.length);
+    expect(state.watches.filter((w) => w.user_id === "guest")).toHaveLength(1);
+    for (const a of mine) expect(a.audio_path).toBe(`guest/${a.id}.mp3`);
+  });
+});
+
+describe("sample copy ids", () => {
+  it("are stable, distinct per user and sample, and valid UUIDs", () => {
+    const id = sampleCopyId("u1", "s1");
+    expect(sampleCopyId("u1", "s1")).toBe(id);
+    expect(sampleCopyId("u2", "s1")).not.toBe(id);
+    expect(sampleCopyId("u1", "s2")).not.toBe(id);
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 });
