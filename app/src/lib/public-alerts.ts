@@ -31,19 +31,23 @@ export type PublicAlert = {
   source: { url: string; label: string };
   proof: string;
   language: string;
+  /** Same change, same hash: lets a dashboard skip alerts the user already has. */
+  contentHash: string;
 };
 
 /**
  * Pure: newest-first alert rows in, the public list out. Only changes on
- * official sources with an on-chain proof, each change once (in English when
- * one watcher reads English), never anything about who watches what.
+ * official sources with an on-chain proof, each change once (in the preferred
+ * language when a watcher reads it, else English when one does), never
+ * anything about who watches what.
  */
-export function pickPublicAlerts(rows: PublicAlertRow[], limit: number): PublicAlert[] {
+export function pickPublicAlerts(rows: PublicAlertRow[], limit: number, preferred = "en"): PublicAlert[] {
+  const rank = (row: PublicAlertRow) => (row.language === preferred ? 2 : row.language === "en" ? 1 : 0);
   const byChange = new Map<string, PublicAlertRow>();
   for (const row of rows) {
     if (!OFFICIAL_SOURCES.has(row.source) || !proofPath(row)) continue;
     const kept = byChange.get(row.content_hash);
-    if (!kept || (kept.language !== "en" && row.language === "en")) byChange.set(row.content_hash, row);
+    if (!kept || rank(row) > rank(kept)) byChange.set(row.content_hash, row);
   }
   return [...byChange.values()]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -60,6 +64,7 @@ export function pickPublicAlerts(rows: PublicAlertRow[], limit: number): PublicA
       source: { url: row.source, label: OFFICIAL_SOURCES.get(row.source)! },
       proof: proofPath(row)!,
       language: row.language,
+      contentHash: row.content_hash,
     }));
 }
 

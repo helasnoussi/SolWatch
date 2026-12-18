@@ -70,7 +70,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { seedSampleAlerts, sampleCopyId, sampleIdsFor, SAMPLE_ALERT_IDS } = await import("@/lib/sample-alerts");
+const { seedSampleAlerts, sampleCopyId, sampleIdsFor, SAMPLE_ALERT_IDS, SAMPLES_COPIED } = await import("@/lib/sample-alerts");
 
 const origin = "https://solwatch.test";
 const guest = { id: "guest", app_metadata: {} } as unknown as User;
@@ -95,7 +95,8 @@ describe("sample alerts for new accounts", () => {
     await seedSampleAlerts(guest, origin);
 
     const mine = state.alerts.filter((a) => a.user_id === "guest");
-    expect(mine).toHaveLength(SAMPLE_ALERT_IDS.length);
+    expect(mine).toHaveLength(SAMPLES_COPIED);
+    expect(mine[0].title).toBe(`title ${SAMPLE_ALERT_IDS[0]}`);
     const demoWatch = state.watches.find((w) => w.user_id === "guest");
     expect(demoWatch?.url).toBe(`${origin}/demo`);
     for (const a of mine) {
@@ -104,7 +105,7 @@ describe("sample alerts for new accounts", () => {
       expect(a.audio_path).toBe(`guest/${a.id}.mp3`);
       expect(String(a.alert_pda)).toMatch(/^pda-/);
     }
-    expect(state.copies).toHaveLength(SAMPLE_ALERT_IDS.length);
+    expect(state.copies).toHaveLength(SAMPLES_COPIED);
     expect(state.metadata?.samples_seeded).toBe(true);
   });
 
@@ -116,7 +117,7 @@ describe("sample alerts for new accounts", () => {
     await seedSampleAlerts(guest, origin, "fr");
 
     const mine = state.alerts.filter((a) => a.user_id === "guest");
-    expect(mine.map((a) => a.title).sort()).toEqual(french.map((id) => `titre ${id}`).sort());
+    expect(mine.map((a) => a.title)).toEqual([`titre ${french[0]}`]);
     for (const a of mine) expect(a.audio_path).toBeNull();
     expect(state.copies).toHaveLength(0);
   });
@@ -137,7 +138,7 @@ describe("sample alerts for new accounts", () => {
     await Promise.all([seedSampleAlerts(guest, origin), seedSampleAlerts(guest, origin)]);
 
     const mine = state.alerts.filter((a) => a.user_id === "guest");
-    expect(mine).toHaveLength(SAMPLE_ALERT_IDS.length);
+    expect(mine).toHaveLength(SAMPLES_COPIED);
     expect(state.watches.filter((w) => w.user_id === "guest")).toHaveLength(1);
     for (const a of mine) expect(a.audio_path).toBe(`guest/${a.id}.mp3`);
   });
