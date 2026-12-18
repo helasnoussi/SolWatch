@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { isLanguageCode } from "@/lib/languages";
+import { LANGUAGE_COOKIE, isLanguageCode } from "@/lib/languages";
 import { SUGGESTED_SOURCES, pastedSource } from "@/lib/suggested-sources";
 import { runWatchMonitor } from "@/lib/monitors";
 import { attachMonitor as attachSharedMonitor, syncMonitor } from "@/lib/shared-monitors";
@@ -199,6 +199,13 @@ export async function setLanguage(language: string) {
   await supabase
     .from("profiles")
     .upsert({ user_id: user.id, language, updated_at: new Date().toISOString() });
+  // Pages opened without the account (sign-in, privacy) follow the same language.
+  (await cookies()).set(LANGUAGE_COOKIE, language, {
+    path: "/",
+    maxAge: 365 * 24 * 60 * 60,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
   revalidatePath("/dashboard");
 }
 

@@ -1,4 +1,4 @@
-// Dashboard interface text, in every alert language. English is the source:
+// Interface text (dashboard, Telegram bot, sign-in, privacy), in every alert language. English is the source:
 // the other languages live in dashboard-text.json, written by
 // scripts/translate-dashboard-text.mts (a missing key falls back to English).
 // Placeholders such as {n} are filled with `fill`.
@@ -131,6 +131,67 @@ export const DASHBOARD_TEXT = {
     "✅ Connected. New alerts about the pages you watch on SolWatch will arrive here, in your alert language.\n\nSend /stop to disconnect.",
   tgAlreadyConnected: "You are connected: new alerts about the pages you watch arrive here. Send /stop to disconnect.",
   tgHello: "Hi! I send SolWatch alerts about the pages you watch. {hint}",
+
+  // Sign-in page
+  loginTitle: "Sign in",
+  loginIntro: "Jump in as a guest, or get a magic link by email.",
+  loginLinkError: "That link expired or was already used. Ask for a new one, or try as a guest.",
+  loginGuest: "Try it instantly, no email",
+  loginOpening: "Opening…",
+  loginOr: "or keep your watches with an account",
+  loginEmailPlaceholder: "you@example.com",
+  loginSend: "Email me a link",
+  loginSending: "Sending…",
+  loginSent: "Check your inbox (and your spam folder), then open the link.",
+  loginEmailOnly: "We only use your email to sign you in.",
+
+  // Privacy page (legal text: the English version applies)
+  privacyTitle: "Privacy",
+  privacyDescription: "What SolWatch stores, which services see it, what goes on-chain and how to get your data deleted.",
+  privacyUpdated: "Last updated {date}",
+  privacyTranslation: "This page is a translation. If it differs from the {link}, the English version applies.",
+  privacyEnglishLink: "English version",
+  privacyIntro:
+    "SolWatch is responsible for the data described here. It keeps only what it needs to watch pages for you and send you alerts. No ads, no ad trackers, and your data is never sold.",
+  privacyStoreTitle: "What we store",
+  privacyStoreAccount: "Your account",
+  privacyStoreAccountText: "your email address if you sign in by email. Guest accounts are anonymous and have no email.",
+  privacyStorePages: "Your pages and alerts",
+  privacyStorePagesText: "the pages you watch, the alerts written about them, their audio files and your alert language.",
+  privacyStoreTelegram: "Telegram",
+  privacyStoreTelegramText: "your Telegram chat number, only if you connect it.",
+  privacyStoreCounters: "Daily counters",
+  privacyStoreCountersText: "how many manual checks and voice sessions you used today, to keep costs under control.",
+  privacyStoreNoPasswords: "We do not store passwords (sign-in is by email link) and we never ask for a wallet.",
+  privacyPublicTitle: "What is public",
+  privacyPublicText:
+    "Alerts about the official sources SolWatch suggests are public: on the {link} page, on the @SolWatchAlerts Telegram channel and in the paid feed for other agents. Alerts about pages you added yourself are never published.",
+  privacyPublicLink: "latest alerts",
+  privacyChainTitle: "What goes on-chain",
+  privacyChainText:
+    "Every alert is proven on Solana with SHA-256 fingerprints of the page address, the page content and the alert text, plus its severity, category and time. No name, email or account identifier is ever written on-chain.",
+  privacyChainLimits:
+    "A fingerprint cannot be turned back into the text, but anyone who already knows a page address can check whether SolWatch recorded an alert about it. Records on a blockchain cannot be deleted.",
+  privacyServicesTitle: "Services that receive data",
+  privacyServiceSupabase: "Database, sign-in and audio files. Hosted in the EU (Ireland).",
+  privacyServiceVercel:
+    "Hosts the app (servers in Dublin) and counts page views without cookies. Links are counted without their query string, so sign-in tokens are never sent.",
+  privacyServiceBrevo: "Sends the sign-in emails. Clicks on the sign-in link are counted anonymously.",
+  privacyServiceFirecrawl: "Fetches the pages you watch. It receives their URLs, never your email.",
+  privacyServiceAnthropic: "Reads what changed on a watched page and writes the alert summary.",
+  privacyServiceElevenLabs:
+    "Reads alerts aloud. When you talk to the voice analyst, it also receives your voice and the list of your recent alerts and pages for that conversation.",
+  privacyServiceTelegram: "Only if you connect it: delivers your alerts to your Telegram chat.",
+  privacyServiceSolana: "Public blockchain where the proof of each alert is recorded (see below).",
+  privacyCookiesTitle: "Cookies",
+  privacyCookiesText:
+    "One cookie keeps you signed in. If you pick an alert language on the home page or in your dashboard, a second one remembers it for a year, so SolWatch shows its pages in that language. There are no advertising or analytics cookies, so there is nothing to accept.",
+  privacyRetentionTitle: "How long we keep it, and deletion",
+  privacyRetentionText:
+    "Your data stays as long as your account exists. Removing a page from your dashboard also deletes its alerts. To delete your whole account, write to {email} from the address you sign in with: it is done within 30 days. On-chain fingerprints stay, as explained above.",
+  privacyRightsTitle: "Your rights",
+  privacyRightsText:
+    "You can ask to see, correct, export or delete your data, or object to how it is used, by writing to {email}. If you are not satisfied with the answer, you can complain to your data protection authority (in France, the CNIL).",
 
   // Severity and category labels
   severity1: "Info",
