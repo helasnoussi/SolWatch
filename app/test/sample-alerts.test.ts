@@ -70,7 +70,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { seedSampleAlerts, sampleCopyId, SAMPLE_ALERT_IDS } = await import("@/lib/sample-alerts");
+const { seedSampleAlerts, sampleCopyId, sampleIdsFor, SAMPLE_ALERT_IDS } = await import("@/lib/sample-alerts");
 
 const origin = "https://solwatch.test";
 const guest = { id: "guest", app_metadata: {} } as unknown as User;
@@ -108,6 +108,19 @@ describe("sample alerts for new accounts", () => {
     expect(state.metadata?.samples_seeded).toBe(true);
   });
 
+  it("copies the samples in the account's language, voice made on first listen", async () => {
+    const french = sampleIdsFor("fr");
+    state.alerts.push(
+      ...french.map((id) => ({ id, user_id: "owner", watch_id: "src-watch", title: `titre ${id}`, audio_path: null })),
+    );
+    await seedSampleAlerts(guest, origin, "fr");
+
+    const mine = state.alerts.filter((a) => a.user_id === "guest");
+    expect(mine.map((a) => a.title).sort()).toEqual(french.map((id) => `titre ${id}`).sort());
+    for (const a of mine) expect(a.audio_path).toBeNull();
+    expect(state.copies).toHaveLength(0);
+  });
+
   it("does nothing once the account was seeded", async () => {
     await seedSampleAlerts({ ...guest, app_metadata: { samples_seeded: true } } as User, origin);
     expect(state.alerts.filter((a) => a.user_id === "guest")).toHaveLength(0);
@@ -127,6 +140,21 @@ describe("sample alerts for new accounts", () => {
     expect(mine).toHaveLength(SAMPLE_ALERT_IDS.length);
     expect(state.watches.filter((w) => w.user_id === "guest")).toHaveLength(1);
     for (const a of mine) expect(a.audio_path).toBe(`guest/${a.id}.mp3`);
+  });
+});
+
+describe("sample ids per language", () => {
+  it("has the three samples in every other alert language", () => {
+    for (const code of ["fr", "es", "de", "pt", "it", "tr", "hi", "ja", "ko", "zh", "ar"]) {
+      const ids = sampleIdsFor(code);
+      expect(ids).toHaveLength(SAMPLE_ALERT_IDS.length);
+      expect(ids.some((id) => SAMPLE_ALERT_IDS.includes(id))).toBe(false);
+    }
+  });
+
+  it("falls back to the English originals", () => {
+    expect(sampleIdsFor("en")).toEqual(SAMPLE_ALERT_IDS);
+    expect(sampleIdsFor("xx")).toEqual(SAMPLE_ALERT_IDS);
   });
 });
 

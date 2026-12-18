@@ -12,7 +12,7 @@ Solana protocols publish their security notices and governance changes in Englis
 
 As of December 18, 2026, the agent has anchored **239 alerts from real sources** on Solana devnet since November 29. They cover **156 changes** it detected on 11 official ecosystem sources: Solana news, the Solana, Jito, Marinade and Pyth forums, Jupiter research (since retired), Drift updates, the Anza and Helius blogs, and the Jito-Solana and Firedancer validator releases. It has kept running on its own since the hackathon ended: forums, validator releases, network status and feature activations are read through their APIs every 10 minutes, the other pages every 12 hours. The latest alerts are public at [/alerts](https://sol-watch-phi.vercel.app/alerts).
 
-The [registry counter `8os4rWy1…`](https://explorer.solana.com/address/8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7?cluster=devnet) reads 294: the 55 other alerts come from the fictional demo blog used in the walkthrough below and from test pages. That is also where all 24 *critical* alerts so far come from: no real source has announced anything the agent rated critical yet.
+The [registry counter `8os4rWy1…`](https://explorer.solana.com/address/8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7?cluster=devnet) reads 327: the 88 other alerts come from the fictional demo blog used in the walkthrough below (including its three sample alerts translated into the 11 other alert languages, each with its own proof) and from test pages. That is also where all 35 *critical* alerts so far come from: no real source has announced anything the agent rated critical yet.
 
 Built for the Dev3pack Global Hackathon (co-hosted by Solana).
 
