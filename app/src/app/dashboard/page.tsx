@@ -31,19 +31,9 @@ export default async function Dashboard() {
 
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-  // First visit: copy a few proven sample alerts so the feed is never empty.
-  if (user) await seedSampleAlerts(user, origin);
-
-  const [{ data: watches }, { data: alerts }, { data: profile }, { data: telegram }, stats] = await Promise.all([
-    supabase.from("watches").select("*").order("created_at"),
-    supabase.from("alerts").select("*").order("created_at", { ascending: false }).limit(30),
-    supabase.from("profiles").select("language").maybeSingle(),
-    supabase.from("telegram_links").select("chat_id").maybeSingle(),
-    loadStats(),
-  ]);
-
   // A language picked on the home page before signing in becomes the
   // account's, unless the account already chose one.
+  const { data: profile } = await supabase.from("profiles").select("language").maybeSingle();
   let language = profile?.language ?? "en";
   const picked = languageFromCookies(h.get("cookie") ?? "");
   if (user && !profile && picked) {
@@ -52,6 +42,16 @@ export default async function Dashboard() {
       .upsert({ user_id: user.id, language: picked, updated_at: new Date().toISOString() });
     if (!error) language = picked;
   }
+
+  // First visit: copy a few proven sample alerts, in that language, so the feed is never empty.
+  if (user) await seedSampleAlerts(user, origin, language);
+
+  const [{ data: watches }, { data: alerts }, { data: telegram }, stats] = await Promise.all([
+    supabase.from("watches").select("*").order("created_at"),
+    supabase.from("alerts").select("*").order("created_at", { ascending: false }).limit(30),
+    supabase.from("telegram_links").select("chat_id").maybeSingle(),
+    loadStats(),
+  ]);
 
   const paths = (alerts ?? []).map((a) => a.audio_path).filter(Boolean) as string[];
   const signed = paths.length

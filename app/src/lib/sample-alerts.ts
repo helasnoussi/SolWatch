@@ -1,6 +1,8 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type { User } from "@supabase/supabase-js";
+import type { LanguageCode } from "./languages";
+import translations from "./sample-alert-translations.json";
 import { createSupabaseAdmin } from "./supabase/admin";
 
 /**
@@ -15,6 +17,16 @@ export const SAMPLE_ALERT_IDS = [
   "62410c8f-a9ad-4746-8716-17a1a37e2bdb",
 ];
 
+/**
+ * The same samples in the account's alert language: translated by
+ * scripts/translate-samples.mts, each translation with its own proof.
+ * English, or a language not translated yet, gets the originals.
+ */
+export function sampleIdsFor(language: string): string[] {
+  const ids = (translations as Partial<Record<LanguageCode, string[]>>)[language as LanguageCode];
+  return ids?.length === SAMPLE_ALERT_IDS.length ? ids : SAMPLE_ALERT_IDS;
+}
+
 const DEMO_LABEL = "Quillfern Finance blog (demo)";
 
 /**
@@ -23,7 +35,7 @@ const DEMO_LABEL = "Quillfern Finance blog (demo)";
  * "Verify on-chain proof" checks them against the same Solana record.
  * Best effort: a failure is logged and the dashboard still loads.
  */
-export async function seedSampleAlerts(user: User, origin: string) {
+export async function seedSampleAlerts(user: User, origin: string, language = "en") {
   if (user.app_metadata?.samples_seeded) return;
   const db = createSupabaseAdmin();
   try {
@@ -31,7 +43,7 @@ export async function seedSampleAlerts(user: User, origin: string) {
       .from("alerts")
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id);
-    if ((count ?? 0) === 0) await copySamples(db, user.id, `${origin}/demo`);
+    if ((count ?? 0) === 0) await copySamples(db, user.id, `${origin}/demo`, sampleIdsFor(language));
     await db.auth.admin.updateUserById(user.id, {
       app_metadata: { ...user.app_metadata, samples_seeded: true },
     });
@@ -52,8 +64,13 @@ export function sampleCopyId(userId: string, sampleId: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-async function copySamples(db: ReturnType<typeof createSupabaseAdmin>, userId: string, demoUrl: string) {
-  const { data: samples, error } = await db.from("alerts").select("*").in("id", SAMPLE_ALERT_IDS);
+async function copySamples(
+  db: ReturnType<typeof createSupabaseAdmin>,
+  userId: string,
+  demoUrl: string,
+  sampleIds: string[],
+) {
+  const { data: samples, error } = await db.from("alerts").select("*").in("id", sampleIds);
   if (error) throw error;
   if (!samples?.length) return;
 
