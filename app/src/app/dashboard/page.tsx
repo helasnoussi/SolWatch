@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Logo } from "@/components/logo";
+import { languageFromCookies } from "@/lib/languages";
 import { seedSampleAlerts } from "@/lib/sample-alerts";
 import { getRegistryStats } from "@/lib/solana/agent";
 import { explorerAddress } from "@/lib/solana/program";
@@ -40,6 +41,17 @@ export default async function Dashboard() {
     supabase.from("telegram_links").select("chat_id").maybeSingle(),
     loadStats(),
   ]);
+
+  // A language picked on the home page before signing in becomes the
+  // account's, unless the account already chose one.
+  let language = profile?.language ?? "en";
+  const picked = languageFromCookies(h.get("cookie") ?? "");
+  if (user && !profile && picked) {
+    const { error } = await supabase
+      .from("profiles")
+      .upsert({ user_id: user.id, language: picked, updated_at: new Date().toISOString() });
+    if (!error) language = picked;
+  }
 
   const paths = (alerts ?? []).map((a) => a.audio_path).filter(Boolean) as string[];
   const signed = paths.length
@@ -129,10 +141,10 @@ export default async function Dashboard() {
         <section className={(watches ?? []).length > 0 ? "order-first lg:order-none" : undefined}>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Alerts</h2>
-            <LanguageSelect value={profile?.language ?? "en"} />
+            <LanguageSelect value={language} />
           </div>
           <div className="mt-3">
-            <VoiceAgent language={profile?.language ?? "en"} />
+            <VoiceAgent language={language} />
           </div>
           <div className="mt-3">
             <TelegramConnect connected={Boolean(telegram?.chat_id)} />

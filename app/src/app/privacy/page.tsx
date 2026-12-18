@@ -106,7 +106,9 @@ export default function Privacy() {
 
       <Section title="Cookies">
         <p>
-          One cookie keeps you signed in. There are no advertising or analytics cookies, so there is nothing to accept.
+          One cookie keeps you signed in. If you pick an alert language on the home page, a second one remembers it
+          for a year, so your account starts in that language. There are no advertising or analytics cookies, so
+          there is nothing to accept.
         </p>
       </Section>
 
