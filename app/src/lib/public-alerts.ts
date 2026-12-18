@@ -33,7 +33,12 @@ export type PublicAlert = {
   language: string;
   /** Same change, same hash: lets a dashboard skip alerts the user already has. */
   contentHash: string;
+  /** Set when the text is a translation: language of the proven original. */
+  translatedFrom?: string;
 };
+
+/** A change's title and summary translated into one language (not proven on-chain). */
+export type AlertTranslation = { content_hash: string; language: string; title: string; summary: string };
 
 /**
  * Pure: newest-first alert rows in, the public list out. Only changes on
@@ -66,6 +71,40 @@ export function pickPublicAlerts(rows: PublicAlertRow[], limit: number, preferre
       language: row.language,
       contentHash: row.content_hash,
     }));
+}
+
+/**
+ * Pure: shows each alert in `language` where no watcher got it natively but
+ * SolWatch has a translation. The proof link still points to the original.
+ */
+export function applyTranslations(alerts: PublicAlert[], translations: AlertTranslation[], language: string): PublicAlert[] {
+  const byChange = new Map(translations.filter((t) => t.language === language).map((t) => [t.content_hash, t]));
+  return alerts.map((a) => {
+    const t = a.language === language ? undefined : byChange.get(a.contentHash);
+    return t ? { ...a, title: t.title, summary: t.summary, language, translatedFrom: a.language } : a;
+  });
+}
+
+/**
+ * Pure: the (English alert, language) pairs still to translate. Older posts
+ * are skipped (never shown on dashboards), and so are languages a watcher
+ * already got natively or that were translated before.
+ */
+export function missingTranslations(
+  rows: PublicAlertRow[],
+  alerts: PublicAlert[],
+  translated: Pick<AlertTranslation, "content_hash" | "language">[],
+  languages: string[],
+): { alert: PublicAlert; language: string }[] {
+  const have = new Set([
+    ...rows.map((r) => `${r.content_hash}:${r.language}`),
+    ...translated.map((t) => `${t.content_hash}:${t.language}`),
+  ]);
+  return alerts
+    .filter((a) => a.language === "en" && !a.published?.older)
+    .flatMap((alert) =>
+      languages.filter((l) => !have.has(`${alert.contentHash}:${l}`)).map((language) => ({ alert, language })),
+    );
 }
 
 /** True when an alert about this page may be shown to anyone. */

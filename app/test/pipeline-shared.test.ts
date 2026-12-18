@@ -7,10 +7,12 @@ const languages: Record<string, string> = {};
 const scrapePage = vi.fn();
 const analyzeChange = vi.fn();
 const logAlertOnchain = vi.fn();
+const translateChange = vi.fn(async () => 0);
 
 vi.mock("@/lib/firecrawl", () => ({ scrapePage }));
 vi.mock("@/lib/analyze", () => ({ analyzeChange }));
 vi.mock("@/lib/solana/agent", () => ({ logAlertOnchain }));
+vi.mock("@/lib/alert-translations", () => ({ translateChange }));
 vi.mock("@/lib/supabase/admin", () => ({
   createSupabaseAdmin: () => ({
     from: (table: string) => ({
@@ -86,6 +88,12 @@ describe("one analysis per URL", () => {
     const alertUpdates = watchUpdates.filter((u) => u.row.last_status === "alert");
     expect(alertUpdates.flatMap((u) => u.ids).sort()).toEqual(["a", "b", "c"]);
     expect(alertUpdates[0].row.last_content_hash).toBe(toHex(sha256("new page")));
+
+    // The English alert is translated for the other languages; French readers already have theirs.
+    expect(translateChange).toHaveBeenCalledTimes(1);
+    const [change, native] = translateChange.mock.calls[0] as unknown as [Record<string, string>, Iterable<string>];
+    expect(change).toEqual({ contentHash: toHex(sha256("new page")), title: "title English", summary: "summary English" });
+    expect([...native].sort()).toEqual(["en", "fr"]);
   });
 
   it("never shows Claude a user's own label", async () => {

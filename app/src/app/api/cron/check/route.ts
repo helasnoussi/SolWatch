@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { translateRecentPublicAlerts } from "@/lib/alert-translations";
 import { checkUrl, type Watch } from "@/lib/pipeline";
 import { reconcileMonitors } from "@/lib/shared-monitors";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
@@ -27,5 +28,7 @@ export async function GET(request: NextRequest) {
     const byWatch = await checkUrl(group);
     results.push(...group.map((w) => ({ id: w.id, ...byWatch.get(w.id) })));
   }
-  return NextResponse.json({ urls: groups.length, checked: results.length, monitors, results });
+  // Translations that failed right after an alert are made here.
+  const translations = await translateRecentPublicAlerts().catch((e: unknown) => ({ error: String(e) }));
+  return NextResponse.json({ urls: groups.length, checked: results.length, monitors, translations, results });
 }
