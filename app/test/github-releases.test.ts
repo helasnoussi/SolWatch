@@ -60,6 +60,24 @@ describe("validator client releases", () => {
     );
   });
 
+  it("announces a promotion once, even when the pre-release box is toggled back and forth", () => {
+    const tag = "v4.5.1-jito";
+    const pre = releaseState([release(tag, { prerelease: true })]);
+    // 16:10: promoted, reported.
+    const promoted = renderReleases("Jito-Solana", [release(tag)], pre);
+    expect(promoted.diff).toContain("## PROMOTED FROM PRE-RELEASE TO RELEASE");
+    const afterPromotion = releaseState([release(tag)], pre);
+    // Back to pre-release: the page hash does not move, the tag stays a release.
+    const demoted = renderReleases("Jito-Solana", [release(tag, { prerelease: true })], afterPromotion);
+    expect(demoted.markdown).toBe(promoted.markdown);
+    const afterDemotion = releaseState([release(tag, { prerelease: true })], afterPromotion);
+    expect(afterDemotion[tag].prerelease).toBe(false);
+    // 16:50: a release again, nothing new.
+    const again = renderReleases("Jito-Solana", [release(tag)], afterDemotion);
+    expect(again.markdown).toBe(promoted.markdown);
+    expect(again.diff).not.toContain("PROMOTED");
+  });
+
   it("truncates long notes", () => {
     const { diff } = renderReleases("Agave (Anza)", [release("v9", { body: "x".repeat(5_000) })], {});
     expect(diff).toContain(`${"x".repeat(1_500)}…`);
