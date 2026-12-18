@@ -121,6 +121,17 @@ export const DASHBOARD_TEXT = {
   source: "Source: {source} ↗",
   translatedFromEnglish: "Translated from English: the proof covers the original",
 
+  // Telegram bot (private chat)
+  tgDashboard: "Dashboard",
+  tgDashboardHint: "Open your SolWatch dashboard ({url}) and press “{button}” to connect your account.",
+  tgDisconnected: "Disconnected: you will no longer get SolWatch alerts here. Connect again from your dashboard anytime.",
+  tgLinkExpired: "This link has expired or was already used. {hint}",
+  tgLinkFailed: "Something went wrong while connecting. Please try again from your dashboard.",
+  tgConnected:
+    "✅ Connected. New alerts about the pages you watch on SolWatch will arrive here, in your alert language.\n\nSend /stop to disconnect.",
+  tgAlreadyConnected: "You are connected: new alerts about the pages you watch arrive here. Send /stop to disconnect.",
+  tgHello: "Hi! I send SolWatch alerts about the pages you watch. {hint}",
+
   // Severity and category labels
   severity1: "Info",
   severity2: "Notable",

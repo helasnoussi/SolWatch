@@ -34,8 +34,17 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { botLink, handleUpdate, hashLinkToken, newLinkToken, notifyWatchers, parseCommand, personalMessage } =
-  await import("@/lib/telegram-personal");
+const {
+  botLink,
+  handleUpdate,
+  hashLinkToken,
+  newLinkToken,
+  notifyWatchers,
+  parseCommand,
+  personalMessage,
+  telegramLanguage,
+} = await import("@/lib/telegram-personal");
+const { dashboardText } = await import("@/lib/i18n/dashboard");
 
 const SITE = "https://sol-watch-phi.vercel.app";
 const fetchMock = vi.fn();
@@ -113,6 +122,16 @@ describe("linking", () => {
     expect(links).toEqual([]);
   });
 
+  it("answers in the language of the user's Telegram app before an account is linked", async () => {
+    await handleUpdate({ message: { chat: { id: 42, type: "private" }, text: "hello", from: { language_code: "de-AT" } } });
+    const de = dashboardText("de");
+    expect(sent()[0].text.startsWith(de.tgHello.split("{hint}")[0])).toBe(true);
+    expect(sent()[0].text).toContain(de.telegramConnect);
+    expect(telegramLanguage("pt-br")).toBe("pt");
+    expect(telegramLanguage("xx")).toBeNull();
+    expect(telegramLanguage(undefined)).toBeNull();
+  });
+
   it("ignores groups and channels", async () => {
     await handleUpdate({ message: { chat: { id: -100, type: "supergroup" }, text: "/start tok" } });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -141,6 +160,14 @@ describe("personal alerts", () => {
       ].join("\n"),
     );
     expect(personalMessage({ ...alert, label: "x", proof: null }, SITE)).not.toContain("proof");
+  });
+
+  it("writes the labels and links in the alert's language", () => {
+    const fr = dashboardText("fr");
+    const message = personalMessage({ ...alert, label: "My Drift" }, SITE, fr);
+    expect(message).toContain(`${fr.severity3} · ${fr.categorySecurity} · `);
+    expect(message).toContain(`>${fr.verifyProof}</a>`);
+    expect(message).not.toContain("Critical");
   });
 
   it("sends only to watchers who linked Telegram, each with their label", async () => {

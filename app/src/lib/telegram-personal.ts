@@ -1,6 +1,9 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "./categories";
+import { dashboardText, type DashboardText } from "./i18n/dashboard";
+import { fill } from "./i18n/fill";
+import { categoryLabel, severityLabel } from "./i18n/labels";
+import { isLanguageCode } from "./languages";
 import { siteUrl } from "./site";
 import { createSupabaseAdmin } from "./supabase/admin";
 import { SEVERITY_MARK } from "./telegram-channel";
@@ -42,17 +45,20 @@ export type PersonalAlert = {
   proof: string | null;
 };
 
-/** Pure: the private message, in Telegram's HTML formatting. */
-export function personalMessage(a: PersonalAlert, site: string): string {
-  const severity = SEVERITY_LABELS[a.severity] ?? String(a.severity);
-  const category = CATEGORY_LABELS[a.category as Category] ?? a.category;
+/** Pure: the private message, in Telegram's HTML formatting, with labels in the alert's language. */
+export function personalMessage(a: PersonalAlert, site: string, t: DashboardText = dashboardText("en")): string {
+  const severity = severityLabel(t, a.severity);
+  const category = categoryLabel(t, a.category);
   return [
     `${SEVERITY_MARK[a.severity] ?? ""} <b>${escapeHtml(a.title)}</b>`.trim(),
     "",
     escapeHtml(a.summary),
     "",
     `${severity} · ${escapeHtml(category)} · <a href="${encodeURI(a.url)}">${escapeHtml(a.label)}</a>`,
-    [a.proof && `<a href="${site}${a.proof}">✓ Verify on-chain proof</a>`, `<a href="${site}/dashboard">Dashboard</a>`]
+    [
+      a.proof && `<a href="${site}${a.proof}">${escapeHtml(t.verifyProof)}</a>`,
+      `<a href="${site}/dashboard">${escapeHtml(t.tgDashboard)}</a>`,
+    ]
       .filter(Boolean)
       .join(" · "),
   ].join("\n");
@@ -61,11 +67,13 @@ export function personalMessage(a: PersonalAlert, site: string): string {
 /**
  * Sends each watcher who linked Telegram their alert. Best effort: never
  * throws, so a Telegram outage cannot lose an alert. A user who blocked the
- * bot (403) is unlinked.
+ * bot (403) is unlinked. `language` is the watchers' alert language (the
+ * alert is already written in it): the labels follow.
  */
 export async function notifyWatchers(
   watchers: { user_id: string; label: string }[],
   alert: Omit<PersonalAlert, "label">,
+  language = "en",
 ): Promise<void> {
   if (!process.env.TELEGRAM_BOT_TOKEN || watchers.length === 0) return;
   try {
@@ -80,10 +88,11 @@ export async function notifyWatchers(
       .not("chat_id", "is", null);
     if (error) throw new Error(error.message);
     const site = siteUrl();
+    const t = dashboardText(language);
     await Promise.allSettled(
       (links ?? []).map(async ({ user_id, chat_id }) => {
         const label = watchers.find((w) => w.user_id === user_id)?.label ?? new URL(alert.url).hostname;
-        const res = await sendTelegramMessage(chat_id, personalMessage({ ...alert, label }, site));
+        const res = await sendTelegramMessage(chat_id, personalMessage({ ...alert, label }, site, t));
         if (res.status === 403) await db.from("telegram_links").delete().eq("chat_id", chat_id);
         else if (!res.ok) console.error("Telegram alert failed:", res.status, (await res.text()).slice(0, 300));
       }),
@@ -93,12 +102,18 @@ export async function notifyWatchers(
   }
 }
 
-const DASHBOARD_HINT = () =>
-  `Open your SolWatch dashboard (${siteUrl()}/dashboard) and press "Get alerts on Telegram" to connect your account.`;
+const dashboardHint = (t: DashboardText) =>
+  fill(t.tgDashboardHint, { url: `${siteUrl()}/dashboard`, button: t.telegramConnect });
+
+/** Pure: Telegram's language for the user ("fr", "pt-br", "zh-hans") as an alert language, if it is one. */
+export function telegramLanguage(code: string | undefined): string | null {
+  const base = code?.toLowerCase().split("-")[0] ?? "";
+  return isLanguageCode(base) ? base : null;
+}
 
 /** Minimal shape of the Telegram updates the webhook asks for. */
 export type TelegramUpdate = {
-  message?: { chat: { id: number; type: string }; text?: string };
+  message?: { chat: { id: number; type: string }; text?: string; from?: { language_code?: string } };
   my_chat_member?: { chat: { id: number; type: string }; new_chat_member: { status: string } };
 };
 
@@ -118,10 +133,21 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
   const chatId = message.chat.id;
   const reply = (text: string) => sendTelegramMessage(chatId, text);
   const cmd = parseCommand(message.text);
+  // Replies in the account's alert language, else in the language of the user's Telegram app.
+  const textFor = async (userId?: string) => {
+    let language = telegramLanguage(message.from?.language_code) ?? "en";
+    if (userId) {
+      const { data: profile } = await db.from("profiles").select("language").eq("user_id", userId).maybeSingle();
+      if (typeof profile?.language === "string") language = profile.language;
+    }
+    return dashboardText(language);
+  };
+  const { data: linked } = await db.from("telegram_links").select("user_id").eq("chat_id", chatId).maybeSingle();
 
   if (cmd.command === "stop") {
+    const t = await textFor(linked?.user_id as string | undefined);
     await db.from("telegram_links").delete().eq("chat_id", chatId);
-    await reply("Disconnected: you will no longer get SolWatch alerts here. Connect again from your dashboard anytime.");
+    await reply(t.tgDisconnected);
     return;
   }
 
@@ -133,9 +159,11 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
       .gt("link_expires_at", new Date().toISOString())
       .maybeSingle();
     if (!link) {
-      await reply(`This link has expired or was already used. ${DASHBOARD_HINT()}`);
+      const t = await textFor();
+      await reply(fill(t.tgLinkExpired, { hint: dashboardHint(t) }));
       return;
     }
+    const t = await textFor(link.user_id as string);
     // One chat follows one SolWatch account: the latest one linked.
     await db.from("telegram_links").delete().eq("chat_id", chatId).neq("user_id", link.user_id);
     const { error } = await db
@@ -144,19 +172,13 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
       .eq("user_id", link.user_id);
     if (error) {
       console.error("Telegram link failed:", error.message);
-      await reply("Something went wrong while connecting. Please try again from your dashboard.");
+      await reply(t.tgLinkFailed);
       return;
     }
-    await reply(
-      "✅ Connected. New alerts about the pages you watch on SolWatch will arrive here, in your alert language.\n\nSend /stop to disconnect.",
-    );
+    await reply(t.tgConnected);
     return;
   }
 
-  const { data: linked } = await db.from("telegram_links").select("user_id").eq("chat_id", chatId).maybeSingle();
-  await reply(
-    linked
-      ? "You are connected: new alerts about the pages you watch arrive here. Send /stop to disconnect."
-      : `Hi! I send SolWatch alerts about the pages you watch. ${DASHBOARD_HINT()}`,
-  );
+  const t = await textFor(linked?.user_id as string | undefined);
+  await reply(linked ? t.tgAlreadyConnected : fill(t.tgHello, { hint: dashboardHint(t) }));
 }
