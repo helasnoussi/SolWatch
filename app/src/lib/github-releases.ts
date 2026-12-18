@@ -3,7 +3,9 @@
  * GitHub's free REST API instead of Firecrawl, checked every 10 minutes by
  * /api/status-check. The last state read (tag → pre-release or not) is kept in
  * `source_snapshots`, so a new release and a pre-release promoted to a
- * recommended one are both reported.
+ * recommended one are both reported, each once: a tag seen as a release stays
+ * one, so a maintainer toggling the pre-release box back and forth (Jito
+ * v4.5.1, 2026-12-17) does not announce the same promotion again.
  */
 export const VALIDATOR_CLIENTS = [
   { url: "https://github.com/anza-xyz/agave/releases", repo: "anza-xyz/agave", name: "Agave (Anza)" },
@@ -30,10 +32,16 @@ export type ReleaseState = Record<string, { prerelease: boolean }>;
 /** Release notes shown to Claude per release: enough for "mandatory", "security", cluster. */
 const NOTES_CHARS = 1_500;
 
+/** Pre-release only if it never was a release before: once promoted, a tag stays a release. */
+const isPrerelease = (r: Release, previous: ReleaseState | null) =>
+  r.prerelease && previous?.[r.tag_name]?.prerelease !== false;
+
 /** Pure: the published releases reduced to their tag and pre-release flag. */
-export function releaseState(releases: Release[]): ReleaseState {
+export function releaseState(releases: Release[], previous: ReleaseState | null = null): ReleaseState {
   const state: ReleaseState = {};
-  for (const r of releases) if (!r.draft && r.published_at) state[r.tag_name] = { prerelease: r.prerelease };
+  for (const r of releases) {
+    if (!r.draft && r.published_at) state[r.tag_name] = { prerelease: isPrerelease(r, previous) };
+  }
   return state;
 }
 
@@ -57,7 +65,7 @@ export function renderReleases(
 ): { markdown: string; diff: string } {
   const published = releases.filter((r) => !r.draft && r.published_at);
   const markdown = published
-    .map((r) => `${r.tag_name} ${r.prerelease ? "pre-release" : "release"} ${r.published_at}`)
+    .map((r) => `${r.tag_name} ${isPrerelease(r, previous) ? "pre-release" : "release"} ${r.published_at}`)
     .join("\n");
 
   if (!previous) {
@@ -66,10 +74,10 @@ export function renderReleases(
   const changes = published.flatMap((r) => {
     const before = previous[r.tag_name];
     const what = !before
-      ? r.prerelease
+      ? isPrerelease(r, previous)
         ? "NEW PRE-RELEASE"
         : "NEW RELEASE"
-      : before.prerelease && !r.prerelease
+      : before.prerelease && !isPrerelease(r, previous)
         ? "PROMOTED FROM PRE-RELEASE TO RELEASE"
         : null;
     if (!what) return [];
@@ -104,14 +112,15 @@ export async function fetchReleases(client: (typeof VALIDATOR_CLIENTS)[number]) 
   });
   if (!res.ok) throw new Error(`${client.name} releases: HTTP ${res.status}`);
   const releases = (await res.json()) as Release[];
-  const next = releaseState(releases);
 
   const db = createSupabaseAdmin();
   const { data, error } = await db.from("source_snapshots").select("snapshot").eq("url", client.url).maybeSingle();
   if (error) throw new Error(`reading snapshot: ${error.message}`);
+  const previous = (data?.snapshot as ReleaseState | undefined) ?? null;
+  const next = releaseState(releases, previous);
 
   return {
-    ...renderReleases(client.name, releases, (data?.snapshot as ReleaseState | undefined) ?? null),
+    ...renderReleases(client.name, releases, previous),
     commit: async () => {
       const { error: e } = await db
         .from("source_snapshots")
