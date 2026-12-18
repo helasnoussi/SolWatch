@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Logo } from "@/components/logo";
+import { PublicAlertCard } from "@/components/public-alert-card";
 import { languageFromCookies } from "@/lib/languages";
+import { loadPublicAlerts } from "@/lib/public-alerts-db";
 import { seedSampleAlerts } from "@/lib/sample-alerts";
 import { getRegistryStats } from "@/lib/solana/agent";
 import { explorerAddress } from "@/lib/solana/program";
@@ -22,6 +24,9 @@ async function loadStats() {
     return null;
   }
 }
+
+/** Real alerts about official sources shown above the user's own feed: few, so the feed stays in view. */
+const OFFICIAL_ALERTS_SHOWN = 3;
 
 export default async function Dashboard() {
   const supabase = await createSupabaseServer();
@@ -46,12 +51,20 @@ export default async function Dashboard() {
   // First visit: copy a few proven sample alerts, in that language, so the feed is never empty.
   if (user) await seedSampleAlerts(user, origin, language);
 
-  const [{ data: watches }, { data: alerts }, { data: telegram }, stats] = await Promise.all([
+  const [{ data: watches }, { data: alerts }, { data: telegram }, stats, publicAlerts] = await Promise.all([
     supabase.from("watches").select("*").order("created_at"),
     supabase.from("alerts").select("*").order("created_at", { ascending: false }).limit(30),
     supabase.from("telegram_links").select("chat_id").maybeSingle(),
     loadStats(),
+    loadPublicAlerts(30, language),
   ]);
+
+  // Real alerts about official sources, in the user's language when one exists:
+  // new accounts see what SolWatch caught lately, not only the demo samples.
+  const ownChanges = new Set((alerts ?? []).map((a) => a.content_hash as string));
+  const officialAlerts = (publicAlerts ?? [])
+    .filter((a) => !a.published?.older && !ownChanges.has(a.contentHash))
+    .slice(0, OFFICIAL_ALERTS_SHOWN);
 
   const paths = (alerts ?? []).map((a) => a.audio_path).filter(Boolean) as string[];
   const signed = paths.length
@@ -149,6 +162,27 @@ export default async function Dashboard() {
           <div className="mt-3">
             <TelegramConnect connected={Boolean(telegram?.chat_id)} />
           </div>
+          {officialAlerts.length > 0 && (
+            <div className="mt-6">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="font-semibold">Latest from official Solana sources</h3>
+                <Link href="/alerts" className="shrink-0 text-xs text-sol-green hover:underline">
+                  All alerts →
+                </Link>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                What SolWatch caught lately on the pages it watches for everyone, each alert proven on-chain. Follow a
+                source above to get its next alerts live, in your language.
+              </p>
+              <ul className="mt-3 space-y-3">
+                {officialAlerts.map((a) => (
+                  <PublicAlertCard key={a.proof} alert={a} heading="h4" />
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <h3 className="mt-8 font-semibold">Your alerts</h3>
           <AlertFeed userId={user!.id} initialAlerts={initialAlerts} />
         </section>
       </div>

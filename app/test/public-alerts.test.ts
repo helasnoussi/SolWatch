@@ -51,6 +51,22 @@ describe("public alerts page", () => {
     expect(alerts[0].proof).toBe("/proof/sig-en");
   });
 
+  it("prefers the reader's language when a watcher reads it, else English", () => {
+    const rows = [
+      row({ content_hash: "c1", title: "Hello", language: "en", tx_signature: "sig-en" }),
+      row({ content_hash: "c1", title: "Bonjour", language: "fr", tx_signature: "sig-fr" }),
+      row({ content_hash: "c2", title: "Hi", language: "en" }),
+      row({ content_hash: "c2", title: "Hola", language: "es" }),
+    ];
+    const alerts = pickPublicAlerts(rows, 10, "fr");
+    expect(alerts.map((a) => [a.title, a.language])).toEqual([
+      ["Bonjour", "fr"],
+      ["Hi", "en"],
+    ]);
+    expect(alerts[0].proof).toBe("/proof/sig-fr");
+    expect(alerts[0].contentHash).toBe("c1");
+  });
+
   it("puts the newest first and respects the limit", () => {
     const alerts = pickPublicAlerts(
       [
@@ -81,7 +97,7 @@ describe("public alerts page", () => {
     const [a] = pickPublicAlerts([row({ source: "https://www.drift.trade/updates" })], 10);
     expect(a.source).toEqual({ url: "https://www.drift.trade/updates", label: "Drift updates" });
     expect(Object.keys(a).sort()).toEqual(
-      ["category", "detectedAt", "language", "proof", "published", "severity", "source", "summary", "title"].sort(),
+      ["category", "contentHash", "detectedAt", "language", "proof", "published", "severity", "source", "summary", "title"].sort(),
     );
   });
 });

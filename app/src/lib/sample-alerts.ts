@@ -27,6 +27,13 @@ export function sampleIdsFor(language: string): string[] {
   return ids?.length === SAMPLE_ALERT_IDS.length ? ids : SAMPLE_ALERT_IDS;
 }
 
+/**
+ * Only the first sample (the critical security alert) is copied: the dashboard
+ * leads with real alerts from official sources, and this one shows what a
+ * critical alert looks like, which no real source has produced yet.
+ */
+export const SAMPLES_COPIED = 1;
+
 const DEMO_LABEL = "Quillfern Finance blog (demo)";
 
 /**
@@ -43,7 +50,9 @@ export async function seedSampleAlerts(user: User, origin: string, language = "e
       .from("alerts")
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id);
-    if ((count ?? 0) === 0) await copySamples(db, user.id, `${origin}/demo`, sampleIdsFor(language));
+    if ((count ?? 0) === 0) {
+      await copySamples(db, user.id, `${origin}/demo`, sampleIdsFor(language).slice(0, SAMPLES_COPIED));
+    }
     await db.auth.admin.updateUserById(user.id, {
       app_metadata: { ...user.app_metadata, samples_seeded: true },
     });
