@@ -86,9 +86,9 @@ export function applyTranslations(alerts: PublicAlert[], translations: AlertTran
 }
 
 /**
- * Pure: the (English alert, language) pairs still to translate. Older posts
- * are skipped (never shown on dashboards), and so are languages a watcher
- * already got natively or that were translated before.
+ * Pure: the (English alert, language) pairs still to translate, skipping
+ * languages a watcher already got natively or that were translated before.
+ * Older posts too: /alerts lists them.
  */
 export function missingTranslations(
   rows: PublicAlertRow[],
@@ -101,7 +101,7 @@ export function missingTranslations(
     ...translated.map((t) => `${t.content_hash}:${t.language}`),
   ]);
   return alerts
-    .filter((a) => a.language === "en" && !a.published?.older)
+    .filter((a) => a.language === "en")
     .flatMap((alert) =>
       languages.filter((l) => !have.has(`${alert.contentHash}:${l}`)).map((language) => ({ alert, language })),
     );

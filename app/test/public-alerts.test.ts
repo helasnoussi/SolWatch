@@ -138,13 +138,18 @@ describe("translated public alerts", () => {
     expect(a.translatedFrom).toBeUndefined();
   });
 
-  it("translates English alerts only into the languages still missing", () => {
+  it("translates English alerts (older posts too, /alerts lists them) only into the languages still missing", () => {
     const rows = [
       row({ content_hash: "c1" }),
       row({ content_hash: "c1", language: "fr" }),
       row({ content_hash: "old", published_on: "2026-01-01", created_at: "2026-12-11T08:00:00Z" }),
     ];
     const missing = missingTranslations(rows, pickPublicAlerts(rows, 10), [t("c1", "es")], ["fr", "es", "de"]);
-    expect(missing.map((m) => `${m.alert.contentHash}:${m.language}`)).toEqual(["c1:de"]);
+    expect(missing.map((m) => `${m.alert.contentHash}:${m.language}`)).toEqual([
+      "c1:de",
+      "old:fr",
+      "old:es",
+      "old:de",
+    ]);
   });
 });

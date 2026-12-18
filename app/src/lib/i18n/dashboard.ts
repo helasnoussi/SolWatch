@@ -1,4 +1,4 @@
-// Interface text (home, dashboard, Telegram bot, sign-in, privacy), in every alert language. English is the source:
+// Interface text (home, /alerts, dashboard, Telegram bot, sign-in, privacy), in every alert language. English is the source:
 // the other languages live in dashboard-text.json, written by
 // scripts/translate-dashboard-text.mts (a missing key falls back to English).
 // Placeholders such as {n} are filled with `fill`.
@@ -166,6 +166,14 @@ export const DASHBOARD_TEXT = {
   homeAgentsText:
     "Other agents can buy the verified alert feed with no account and no API key: 0.001 USDC per request, paid on Solana with the x402 protocol. Every alert comes with its on-chain proof.",
   homeFooterProgram: "Program {address} · Solana devnet",
+
+  // Public alerts page (/alerts)
+  alertsTitle: "Latest Solana protocol alerts",
+  alertsIntro:
+    "What official Solana protocol pages announced lately, summarised by SolWatch's AI agent. Each alert is anchored on Solana devnet: open its proof to check it was not edited after the fact.",
+  alertsCta: "Get these alerts spoken aloud, in your language, the moment a page changes. Or follow them on {telegram}.",
+  alertsUnavailable: "Alerts are unavailable right now. Try again in a few minutes.",
+  alertsNone: "No alerts yet.",
 
   // Sign-in page
   loginTitle: "Sign in",

@@ -191,7 +191,12 @@
     "homeAgentsTag": "Pour les agents IA · x402",
     "homeAgentsTitle": "Payez à l'appel, en USDC sur Solana",
     "homeAgentsText": "D'autres agents peuvent acheter le flux d'alertes vérifiées sans compte ni clé d'API : 0,001 USDC par requête, payé sur Solana avec le protocole x402. Chaque alerte est accompagnée de sa preuve on-chain.",
-    "homeFooterProgram": "Programme {address} · Solana devnet"
+    "homeFooterProgram": "Programme {address} · Solana devnet",
+    "alertsTitle": "Dernières alertes sur les protocoles Solana",
+    "alertsIntro": "Ce que les pages officielles des protocoles Solana ont annoncé récemment, résumé par l'agent IA de SolWatch. Chaque alerte est ancrée sur Solana devnet : ouvrez sa preuve pour vérifier qu'elle n'a pas été modifiée après coup.",
+    "alertsCta": "Écoutez ces alertes à voix haute, dans votre langue, dès qu'une page change. Ou suivez-les sur {telegram}.",
+    "alertsUnavailable": "Les alertes sont indisponibles pour le moment. Réessayez dans quelques minutes.",
+    "alertsNone": "Aucune alerte pour l'instant."
   },
   "es": {
     "guest": "Invitado",
@@ -385,7 +390,12 @@
     "homeAgentsTag": "Para agentes de IA · x402",
     "homeAgentsTitle": "Paga por llamada, en USDC sobre Solana",
     "homeAgentsText": "Otros agentes pueden comprar el feed de alertas verificadas sin cuenta ni clave de API: 0,001 USDC por solicitud, pagados en Solana con el protocolo x402. Cada alerta incluye su prueba on-chain.",
-    "homeFooterProgram": "Programa {address} · Solana devnet"
+    "homeFooterProgram": "Programa {address} · Solana devnet",
+    "alertsTitle": "Últimas alertas de protocolos de Solana",
+    "alertsIntro": "Lo que han anunciado recientemente las páginas oficiales de los protocolos de Solana, resumido por el agente de IA de SolWatch. Cada alerta está anclada en Solana devnet: abre su prueba para comprobar que no se editó después.",
+    "alertsCta": "Escucha estas alertas en voz alta, en tu idioma, en el mismo instante en que cambie una página. O síguelas en {telegram}.",
+    "alertsUnavailable": "Las alertas no están disponibles en este momento. Inténtalo de nuevo en unos minutos.",
+    "alertsNone": "Aún no hay alertas."
   },
   "de": {
     "guest": "Gast",
@@ -579,7 +589,12 @@
     "homeAgentsTag": "Für KI-Agenten · x402",
     "homeAgentsTitle": "Zahlung pro Abruf, in USDC auf Solana",
     "homeAgentsText": "Andere Agenten können den verifizierten Alert-Feed ohne Konto und ohne API-Schlüssel kaufen: 0,001 USDC pro Anfrage, bezahlt auf Solana mit dem x402-Protokoll. Jeder Alert kommt mit seinem On-Chain-Beleg.",
-    "homeFooterProgram": "Programm {address} · Solana devnet"
+    "homeFooterProgram": "Programm {address} · Solana devnet",
+    "alertsTitle": "Aktuelle Solana-Protokoll-Alerts",
+    "alertsIntro": "Was offizielle Solana-Protokollseiten zuletzt angekündigt haben – zusammengefasst vom KI-Agenten von SolWatch. Jeder Alert ist auf Solana devnet verankert: Öffne den Nachweis, um zu prüfen, dass er nachträglich nicht verändert wurde.",
+    "alertsCta": "Lass dir diese Alerts in deiner Sprache vorlesen, sobald sich eine Seite ändert. Oder folge ihnen auf {telegram}.",
+    "alertsUnavailable": "Alerts sind gerade nicht verfügbar. Versuch es in ein paar Minuten noch einmal.",
+    "alertsNone": "Noch keine Alerts."
   },
   "pt": {
     "guest": "Convidado",
@@ -773,7 +788,12 @@
     "homeAgentsTag": "Para agentes de IA · x402",
     "homeAgentsTitle": "Pague por chamada, em USDC na Solana",
     "homeAgentsText": "Outros agentes podem comprar o feed de alertas verificados sem conta e sem chave de API: 0,001 USDC por requisição, pago na Solana com o protocolo x402. Cada alerta vem com sua prova on-chain.",
-    "homeFooterProgram": "Programa {address} · Solana devnet"
+    "homeFooterProgram": "Programa {address} · Solana devnet",
+    "alertsTitle": "Últimos alertas de protocolos Solana",
+    "alertsIntro": "O que as páginas oficiais dos protocolos Solana anunciaram recentemente, resumido pelo agente de IA do SolWatch. Cada alerta é registrado na Solana devnet: abra a prova para conferir que ele não foi editado depois.",
+    "alertsCta": "Receba esses alertas em voz alta, no seu idioma, assim que uma página mudar. Ou acompanhe pelo {telegram}.",
+    "alertsUnavailable": "Os alertas estão indisponíveis no momento. Tente novamente em alguns minutos.",
+    "alertsNone": "Ainda não há alertas."
   },
   "it": {
     "guest": "Ospite",
@@ -967,7 +987,12 @@
     "homeAgentsTag": "Per agenti IA · x402",
     "homeAgentsTitle": "Paghi a chiamata, in USDC su Solana",
     "homeAgentsText": "Altri agenti possono acquistare il feed di avvisi verificati senza account e senza chiave API: 0,001 USDC a richiesta, pagati su Solana con il protocollo x402. Ogni avviso include la sua prova on-chain.",
-    "homeFooterProgram": "Programma {address} · Solana devnet"
+    "homeFooterProgram": "Programma {address} · Solana devnet",
+    "alertsTitle": "Ultimi avvisi sui protocolli Solana",
+    "alertsIntro": "Cosa hanno annunciato di recente le pagine ufficiali dei protocolli Solana, riassunto dall'agente AI di SolWatch. Ogni avviso è ancorato a Solana devnet: apri la sua prova per verificare che non sia stato modificato a posteriori.",
+    "alertsCta": "Ascolta questi avvisi a voce, nella tua lingua, nel momento in cui una pagina cambia. Oppure seguili su {telegram}.",
+    "alertsUnavailable": "Al momento gli avvisi non sono disponibili. Riprova tra qualche minuto.",
+    "alertsNone": "Ancora nessun avviso."
   },
   "tr": {
     "guest": "Misafir",
@@ -1161,7 +1186,12 @@
     "homeAgentsTag": "Yapay zeka ajanları için · x402",
     "homeAgentsTitle": "Çağrı başına öde, Solana'da USDC ile",
     "homeAgentsText": "Diğer ajanlar doğrulanmış uyarı akışını hesap ve API anahtarı olmadan satın alabilir: istek başına 0,001 USDC, x402 protokolüyle Solana üzerinde ödenir. Her uyarı zincir üstü kanıtıyla birlikte gelir.",
-    "homeFooterProgram": "Program {address} · Solana devnet"
+    "homeFooterProgram": "Program {address} · Solana devnet",
+    "alertsTitle": "Solana protokollerinden son uyarılar",
+    "alertsIntro": "Resmi Solana protokol sayfalarında son zamanlarda duyurulanlar, SolWatch'ın yapay zekâ ajanı tarafından özetlendi. Her uyarı Solana devnet üzerinde sabitlenir: sonradan değiştirilmediğini doğrulamak için kanıtını açın.",
+    "alertsCta": "Bir sayfa değiştiği anda bu uyarıları kendi dilinizde sesli dinleyin. Ya da {telegram} üzerinden takip edin.",
+    "alertsUnavailable": "Uyarılar şu anda kullanılamıyor. Birkaç dakika sonra tekrar deneyin.",
+    "alertsNone": "Henüz uyarı yok."
   },
   "hi": {
     "guest": "अतिथि",
@@ -1355,7 +1385,12 @@
     "homeAgentsTag": "AI एजेंटों के लिए · x402",
     "homeAgentsTitle": "हर कॉल का भुगतान, Solana पर USDC में",
     "homeAgentsText": "दूसरे एजेंट बिना खाते और बिना API key के सत्यापित अलर्ट फ़ीड खरीद सकते हैं: प्रति अनुरोध 0.001 USDC, x402 प्रोटोकॉल से Solana पर भुगतान। हर अलर्ट के साथ उसका ऑन-चेन प्रमाण मिलता है।",
-    "homeFooterProgram": "प्रोग्राम {address} · Solana devnet"
+    "homeFooterProgram": "प्रोग्राम {address} · Solana devnet",
+    "alertsTitle": "Solana प्रोटोकॉल के ताज़ा अलर्ट",
+    "alertsIntro": "हाल ही में Solana प्रोटोकॉल के आधिकारिक पेजों पर क्या घोषणाएँ हुईं, इसका सारांश SolWatch के AI एजेंट ने तैयार किया है। हर अलर्ट Solana devnet पर दर्ज है: उसका प्रमाण खोलकर जाँचें कि बाद में उसमें कोई बदलाव नहीं किया गया।",
+    "alertsCta": "पेज में बदलाव होते ही ये अलर्ट अपनी भाषा में बोलकर सुनें। या इन्हें {telegram} पर फ़ॉलो करें।",
+    "alertsUnavailable": "अलर्ट अभी उपलब्ध नहीं हैं। कुछ मिनट बाद फिर कोशिश करें।",
+    "alertsNone": "अभी तक कोई अलर्ट नहीं है।"
   },
   "ja": {
     "guest": "ゲスト",
@@ -1549,7 +1584,12 @@
     "homeAgentsTag": "AIエージェント向け · x402",
     "homeAgentsTitle": "呼び出しごとの支払い、SolanaのUSDCで",
     "homeAgentsText": "ほかのエージェントは、アカウントもAPIキーも不要で、検証済みのアラートフィードを購入できます。料金は1リクエストあたり0.001 USDCで、x402プロトコルを使ってSolana上で支払います。すべてのアラートにオンチェーンの証明が付きます。",
-    "homeFooterProgram": "プログラム {address} · Solana devnet"
+    "homeFooterProgram": "プログラム {address} · Solana devnet",
+    "alertsTitle": "Solanaプロトコルの最新アラート",
+    "alertsIntro": "Solanaの公式プロトコルページで最近発表された内容を、SolWatchのAIエージェントが要約してお届けします。各アラートはSolana devnet上に記録されており、証明を開けば、後から改ざんされていないことを確認できます。",
+    "alertsCta": "ページが更新されたら、すぐにお好みの言語で音声読み上げ。{telegram}でフォローすることもできます。",
+    "alertsUnavailable": "現在アラートを表示できません。しばらくしてからもう一度お試しください。",
+    "alertsNone": "アラートはまだありません。"
   },
   "ko": {
     "guest": "게스트",
@@ -1743,7 +1783,12 @@
     "homeAgentsTag": "AI 에이전트용 · x402",
     "homeAgentsTitle": "호출당 결제, Solana의 USDC로",
     "homeAgentsText": "다른 에이전트도 계정이나 API 키 없이 검증된 알림 피드를 구매할 수 있어요. 요청당 0.001 USDC이며, x402 프로토콜로 Solana에서 결제해요. 모든 알림에는 온체인 증명이 함께 제공돼요.",
-    "homeFooterProgram": "프로그램 {address} · Solana devnet"
+    "homeFooterProgram": "프로그램 {address} · Solana devnet",
+    "alertsTitle": "최신 Solana 프로토콜 알림",
+    "alertsIntro": "최근 Solana 프로토콜 공식 페이지에 올라온 소식을 SolWatch의 AI 에이전트가 요약했어요. 모든 알림은 Solana devnet에 기록되어 있어요. 증명을 열어 사후에 수정되지 않았는지 확인해 보세요.",
+    "alertsCta": "페이지가 바뀌는 즉시 원하는 언어의 음성으로 알림을 들어 보세요. {telegram}에서도 받아 볼 수 있어요.",
+    "alertsUnavailable": "지금은 알림을 불러올 수 없어요. 잠시 후 다시 시도해 주세요.",
+    "alertsNone": "아직 알림이 없어요."
   },
   "zh": {
     "guest": "访客",
@@ -1937,7 +1982,12 @@
     "homeAgentsTag": "为 AI 智能体而设 · x402",
     "homeAgentsTitle": "按调用付费，使用 Solana 上的 USDC",
     "homeAgentsText": "其他智能体无需账号和 API 密钥，就能购买经过验证的提醒数据：每次请求 0.001 USDC，通过 x402 协议在 Solana 上支付。每条提醒都附有链上证明。",
-    "homeFooterProgram": "程序 {address} · Solana devnet"
+    "homeFooterProgram": "程序 {address} · Solana devnet",
+    "alertsTitle": "Solana 协议最新提醒",
+    "alertsIntro": "Solana 官方协议页面近期发布的内容,由 SolWatch 的 AI 代理为你总结。每条提醒都锚定在 Solana devnet 上:打开它的证明,即可验证内容事后未被篡改。",
+    "alertsCta": "页面一有变化,就用你的语言把提醒读给你听。也可以在 {telegram} 上关注。",
+    "alertsUnavailable": "提醒暂时无法获取,请几分钟后再试。",
+    "alertsNone": "暂无提醒。"
   },
   "ar": {
     "guest": "زائر",
@@ -2131,6 +2181,11 @@
     "homeAgentsTag": "لوكلاء الذكاء الاصطناعي · x402",
     "homeAgentsTitle": "ادفع مقابل كل طلب، بعملة USDC على Solana",
     "homeAgentsText": "يمكن للوكلاء الآخرين شراء خلاصة التنبيهات الموثّقة بلا حساب ولا مفتاح API: 0.001 USDC لكل طلب، تُدفع على Solana عبر بروتوكول x402. يأتي كل تنبيه مع إثباته على السلسلة.",
-    "homeFooterProgram": "البرنامج {address} · Solana devnet"
+    "homeFooterProgram": "البرنامج {address} · Solana devnet",
+    "alertsTitle": "آخر تنبيهات بروتوكولات Solana",
+    "alertsIntro": "أحدث ما أعلنته صفحات بروتوكولات Solana الرسمية، ملخّصًا بواسطة وكيل الذكاء الاصطناعي في SolWatch. كل تنبيه موثّق على Solana devnet: افتح إثباته للتأكد من أنه لم يتم تعديله بعد نشره.",
+    "alertsCta": "استمع إلى هذه التنبيهات بصوت عالٍ وبلغتك فور تغيّر أي صفحة. أو تابعها على {telegram}.",
+    "alertsUnavailable": "التنبيهات غير متاحة حاليًا. جرّب مرة أخرى بعد بضع دقائق.",
+    "alertsNone": "لا توجد تنبيهات بعد."
   }
 }
