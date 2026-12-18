@@ -107,7 +107,15 @@
     "categorySecurity": "Sécurité",
     "categoryPartnership": "Partenariat",
     "categoryOther": "Autre",
-    "translatedFromEnglish": "Traduit de l'anglais : la preuve porte sur l'original"
+    "translatedFromEnglish": "Traduit de l'anglais : la preuve porte sur l'original",
+    "tgDashboard": "Tableau de bord",
+    "tgDashboardHint": "Ouvrez votre tableau de bord SolWatch ({url}) et appuyez sur « {button} » pour connecter votre compte.",
+    "tgDisconnected": "Déconnecté : vous ne recevrez plus d'alertes SolWatch ici. Vous pouvez vous reconnecter à tout moment depuis votre tableau de bord.",
+    "tgLinkExpired": "Ce lien a expiré ou a déjà été utilisé. {hint}",
+    "tgLinkFailed": "Un problème est survenu lors de la connexion. Veuillez réessayer depuis votre tableau de bord.",
+    "tgConnected": "✅ Connecté. Les nouvelles alertes concernant les pages que vous surveillez sur SolWatch arriveront ici, dans la langue de vos alertes.\n\nEnvoyez /stop pour vous déconnecter.",
+    "tgAlreadyConnected": "Vous êtes connecté : les nouvelles alertes concernant les pages que vous surveillez arrivent ici. Envoyez /stop pour vous déconnecter.",
+    "tgHello": "Bonjour ! Je vous envoie les alertes SolWatch sur les pages que vous surveillez. {hint}"
   },
   "es": {
     "guest": "Invitado",
@@ -217,7 +225,15 @@
     "categoryGovernance": "Gobernanza",
     "categorySecurity": "Seguridad",
     "categoryPartnership": "Alianza",
-    "categoryOther": "Otra"
+    "categoryOther": "Otra",
+    "tgDashboard": "Panel",
+    "tgDashboardHint": "Abre tu panel de SolWatch ({url}) y pulsa «{button}» para conectar tu cuenta.",
+    "tgDisconnected": "Desconectado: ya no recibirás alertas de SolWatch aquí. Puedes volver a conectarte cuando quieras desde tu panel.",
+    "tgLinkExpired": "Este enlace ha caducado o ya se usó. {hint}",
+    "tgLinkFailed": "Algo salió mal al conectar. Inténtalo de nuevo desde tu panel.",
+    "tgConnected": "✅ Conectado. Las nuevas alertas sobre las páginas que sigues en SolWatch llegarán aquí, en el idioma de tus alertas.\n\nEnvía /stop para desconectarte.",
+    "tgAlreadyConnected": "Ya estás conectado: las nuevas alertas sobre las páginas que sigues llegarán aquí. Envía /stop para desconectarte.",
+    "tgHello": "¡Hola! Te envío las alertas de SolWatch sobre las páginas que sigues. {hint}"
   },
   "de": {
     "guest": "Gast",
@@ -327,7 +343,15 @@
     "categoryGovernance": "Governance",
     "categorySecurity": "Sicherheit",
     "categoryPartnership": "Partnerschaft",
-    "categoryOther": "Sonstiges"
+    "categoryOther": "Sonstiges",
+    "tgDashboard": "Dashboard",
+    "tgDashboardHint": "Öffne dein SolWatch-Dashboard ({url}) und tippe auf „{button}“, um dein Konto zu verbinden.",
+    "tgDisconnected": "Verbindung getrennt: Du erhältst hier keine SolWatch-Alerts mehr. Du kannst dich jederzeit über dein Dashboard wieder verbinden.",
+    "tgLinkExpired": "Dieser Link ist abgelaufen oder wurde bereits verwendet. {hint}",
+    "tgLinkFailed": "Beim Verbinden ist etwas schiefgelaufen. Bitte versuche es noch einmal über dein Dashboard.",
+    "tgConnected": "✅ Verbunden. Neue Alerts zu den Seiten, die du in SolWatch beobachtest, kommen jetzt hier an – in deiner Alert-Sprache.\n\nSende /stop, um die Verbindung zu trennen.",
+    "tgAlreadyConnected": "Du bist verbunden: Neue Alerts zu den Seiten, die du beobachtest, kommen hier an. Sende /stop, um die Verbindung zu trennen.",
+    "tgHello": "Hallo! Ich schicke dir SolWatch-Alerts zu den Seiten, die du beobachtest. {hint}"
   },
   "pt": {
     "guest": "Convidado",
@@ -437,7 +461,15 @@
     "categoryGovernance": "Governança",
     "categorySecurity": "Segurança",
     "categoryPartnership": "Parceria",
-    "categoryOther": "Outros"
+    "categoryOther": "Outros",
+    "tgDashboard": "Painel",
+    "tgDashboardHint": "Abra seu painel do SolWatch ({url}) e toque em “{button}” para conectar sua conta.",
+    "tgDisconnected": "Desconectado: você não receberá mais alertas do SolWatch aqui. Conecte novamente a qualquer momento pelo seu painel.",
+    "tgLinkExpired": "Este link expirou ou já foi usado. {hint}",
+    "tgLinkFailed": "Algo deu errado ao conectar. Tente novamente pelo seu painel.",
+    "tgConnected": "✅ Conectado. Os novos alertas sobre as páginas que você acompanha no SolWatch chegarão aqui, no idioma dos seus alertas.\n\nEnvie /stop para desconectar.",
+    "tgAlreadyConnected": "Você já está conectado: os novos alertas sobre as páginas que você acompanha chegam aqui. Envie /stop para desconectar.",
+    "tgHello": "Olá! Eu envio alertas do SolWatch sobre as páginas que você acompanha. {hint}"
   },
   "it": {
     "guest": "Ospite",
@@ -547,7 +579,15 @@
     "categoryGovernance": "Governance",
     "categorySecurity": "Sicurezza",
     "categoryPartnership": "Partnership",
-    "categoryOther": "Altro"
+    "categoryOther": "Altro",
+    "tgDashboard": "Dashboard",
+    "tgDashboardHint": "Apri la tua dashboard di SolWatch ({url}) e premi “{button}” per collegare il tuo account.",
+    "tgDisconnected": "Disconnesso: qui non riceverai più gli avvisi di SolWatch. Puoi ricollegarti quando vuoi dalla tua dashboard.",
+    "tgLinkExpired": "Questo link è scaduto o è già stato usato. {hint}",
+    "tgLinkFailed": "Qualcosa è andato storto durante il collegamento. Riprova dalla tua dashboard.",
+    "tgConnected": "✅ Collegato. I nuovi avvisi sulle pagine che monitori con SolWatch arriveranno qui, nella lingua che hai scelto per gli avvisi.\n\nInvia /stop per scollegarti.",
+    "tgAlreadyConnected": "Sei già collegato: i nuovi avvisi sulle pagine che monitori arrivano qui. Invia /stop per scollegarti.",
+    "tgHello": "Ciao! Ti invio gli avvisi di SolWatch sulle pagine che monitori. {hint}"
   },
   "tr": {
     "guest": "Misafir",
@@ -657,7 +697,15 @@
     "categoryGovernance": "Yönetişim",
     "categorySecurity": "Güvenlik",
     "categoryPartnership": "Ortaklık",
-    "categoryOther": "Diğer"
+    "categoryOther": "Diğer",
+    "tgDashboard": "Kontrol paneli",
+    "tgDashboardHint": "SolWatch kontrol panelini ({url}) açın ve hesabınızı bağlamak için “{button}” düğmesine basın.",
+    "tgDisconnected": "Bağlantı kesildi: artık SolWatch uyarılarını burada almayacaksınız. İstediğiniz zaman kontrol panelinizden yeniden bağlanabilirsiniz.",
+    "tgLinkExpired": "Bu bağlantının süresi dolmuş veya daha önce kullanılmış. {hint}",
+    "tgLinkFailed": "Bağlanırken bir sorun oluştu. Lütfen kontrol panelinizden tekrar deneyin.",
+    "tgConnected": "✅ Bağlandı. SolWatch'ta takip ettiğiniz sayfalarla ilgili yeni uyarılar, uyarı dilinizde buraya gelecek.\n\nBağlantıyı kesmek için /stop gönderin.",
+    "tgAlreadyConnected": "Bağlısınız: takip ettiğiniz sayfalarla ilgili yeni uyarılar buraya gelir. Bağlantıyı kesmek için /stop gönderin.",
+    "tgHello": "Merhaba! Takip ettiğiniz sayfalarla ilgili SolWatch uyarılarını ben gönderirim. {hint}"
   },
   "hi": {
     "guest": "अतिथि",
@@ -767,7 +815,15 @@
     "categoryGovernance": "गवर्नेंस",
     "categorySecurity": "सुरक्षा",
     "categoryPartnership": "साझेदारी",
-    "categoryOther": "अन्य"
+    "categoryOther": "अन्य",
+    "tgDashboard": "डैशबोर्ड",
+    "tgDashboardHint": "अपना SolWatch डैशबोर्ड ({url}) खोलें और अपना अकाउंट कनेक्ट करने के लिए “{button}” दबाएँ।",
+    "tgDisconnected": "डिस्कनेक्ट हो गया: अब आपको यहाँ SolWatch अलर्ट नहीं मिलेंगे। आप जब चाहें, अपने डैशबोर्ड से दोबारा कनेक्ट कर सकते हैं।",
+    "tgLinkExpired": "यह लिंक एक्सपायर हो चुका है या पहले ही इस्तेमाल हो चुका है। {hint}",
+    "tgLinkFailed": "कनेक्ट करते समय कुछ गड़बड़ हो गई। कृपया अपने डैशबोर्ड से दोबारा कोशिश करें।",
+    "tgConnected": "✅ कनेक्ट हो गया। SolWatch पर आप जिन पेजों को वॉच करते हैं, उनके नए अलर्ट यहाँ आपकी अलर्ट भाषा में आएँगे।\n\nडिस्कनेक्ट करने के लिए /stop भेजें।",
+    "tgAlreadyConnected": "आप कनेक्ट हैं: आप जिन पेजों को वॉच करते हैं, उनके नए अलर्ट यहाँ आएँगे। डिस्कनेक्ट करने के लिए /stop भेजें।",
+    "tgHello": "नमस्ते! मैं आपके वॉच किए हुए पेजों के SolWatch अलर्ट भेजता हूँ। {hint}"
   },
   "ja": {
     "guest": "ゲスト",
@@ -877,7 +933,15 @@
     "categoryGovernance": "ガバナンス",
     "categorySecurity": "セキュリティ",
     "categoryPartnership": "提携",
-    "categoryOther": "その他"
+    "categoryOther": "その他",
+    "tgDashboard": "ダッシュボード",
+    "tgDashboardHint": "SolWatchのダッシュボード（{url}）を開いて、「{button}」をタップしてアカウントを連携してください。",
+    "tgDisconnected": "連携を解除しました。今後、ここにSolWatchのアラートは届きません。再度連携するには、ダッシュボードからいつでも設定できます。",
+    "tgLinkExpired": "このリンクは有効期限が切れているか、すでに使用されています。{hint}",
+    "tgLinkFailed": "連携中に問題が発生しました。もう一度ダッシュボードからお試しください。",
+    "tgConnected": "✅ 連携しました。SolWatchでウォッチしているページの新着アラートが、設定したアラート言語でここに届きます。\n\n連携を解除するには /stop を送信してください。",
+    "tgAlreadyConnected": "すでに連携済みです。ウォッチ中のページの新着アラートがここに届きます。連携を解除するには /stop を送信してください。",
+    "tgHello": "こんにちは！ウォッチ中のページに関するSolWatchのアラートをお届けします。{hint}"
   },
   "ko": {
     "guest": "게스트",
@@ -987,7 +1051,15 @@
     "categoryGovernance": "거버넌스",
     "categorySecurity": "보안",
     "categoryPartnership": "파트너십",
-    "categoryOther": "기타"
+    "categoryOther": "기타",
+    "tgDashboard": "대시보드",
+    "tgDashboardHint": "SolWatch 대시보드({url})를 열고 “{button}” 버튼을 눌러 계정을 연결해 주세요.",
+    "tgDisconnected": "연결이 해제되었어요. 이제 이곳에서는 SolWatch 알림을 받을 수 없어요. 언제든 대시보드에서 다시 연결할 수 있어요.",
+    "tgLinkExpired": "이 링크는 만료되었거나 이미 사용되었어요. {hint}",
+    "tgLinkFailed": "연결하는 중에 문제가 생겼어요. 대시보드에서 다시 시도해 주세요.",
+    "tgConnected": "✅ 연결되었어요. SolWatch에서 지켜보는 페이지의 새 알림이 설정한 알림 언어로 여기에 도착해요.\n\n연결을 해제하려면 /stop 을 보내 주세요.",
+    "tgAlreadyConnected": "이미 연결되어 있어요. 지켜보는 페이지의 새 알림이 여기로 도착해요. 연결을 해제하려면 /stop 을 보내 주세요.",
+    "tgHello": "안녕하세요! 저는 지켜보는 페이지에 대한 SolWatch 알림을 보내 드려요. {hint}"
   },
   "zh": {
     "guest": "访客",
@@ -1097,7 +1169,15 @@
     "categoryGovernance": "治理",
     "categorySecurity": "安全",
     "categoryPartnership": "合作",
-    "categoryOther": "其他"
+    "categoryOther": "其他",
+    "tgDashboard": "控制台",
+    "tgDashboardHint": "打开你的 SolWatch 控制台（{url}），点击“{button}”即可连接账号。",
+    "tgDisconnected": "已断开连接：你将不再在这里收到 SolWatch 提醒。需要时，随时可以在控制台重新连接。",
+    "tgLinkExpired": "此链接已过期或已被使用。{hint}",
+    "tgLinkFailed": "连接时出了点问题，请回到控制台重试。",
+    "tgConnected": "✅ 已连接。你在 SolWatch 上关注的页面一有新提醒，就会以你设置的提醒语言发送到这里。\n\n发送 /stop 即可断开连接。",
+    "tgAlreadyConnected": "你已连接：你关注的页面有新提醒时，会发送到这里。发送 /stop 即可断开连接。",
+    "tgHello": "你好！我会把你所关注页面的 SolWatch 提醒发送给你。{hint}"
   },
   "ar": {
     "guest": "زائر",
@@ -1207,6 +1287,14 @@
     "categoryGovernance": "الحوكمة",
     "categorySecurity": "الأمان",
     "categoryPartnership": "شراكة",
-    "categoryOther": "أخرى"
+    "categoryOther": "أخرى",
+    "tgDashboard": "لوحة التحكم",
+    "tgDashboardHint": "افتح لوحة تحكم SolWatch ({url}) واضغط على «{button}» لربط حسابك.",
+    "tgDisconnected": "تم إلغاء الربط: لن تصلك تنبيهات SolWatch هنا بعد الآن. يمكنك إعادة الربط من لوحة التحكم في أي وقت.",
+    "tgLinkExpired": "انتهت صلاحية هذا الرابط أو سبق استخدامه. {hint}",
+    "tgLinkFailed": "حدث خطأ أثناء الربط. يرجى المحاولة مرة أخرى من لوحة التحكم.",
+    "tgConnected": "✅ تم الربط. ستصلك هنا التنبيهات الجديدة عن الصفحات التي تتابعها على SolWatch، بلغة التنبيهات التي اخترتها.\n\nأرسل /stop لإلغاء الربط.",
+    "tgAlreadyConnected": "حسابك مربوط بالفعل: ستصلك هنا التنبيهات الجديدة عن الصفحات التي تتابعها. أرسل /stop لإلغاء الربط.",
+    "tgHello": "أهلاً بك! أرسل لك تنبيهات SolWatch عن الصفحات التي تتابعها. {hint}"
   }
 }

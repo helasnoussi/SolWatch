@@ -218,14 +218,18 @@ export async function checkUrl(
         detectedAt,
         proof: proof ? `/proof/${proof}` : null,
       });
-      await notifyWatchers(group, {
-        url,
-        title: verdict.title,
-        summary: verdict.summary,
-        severity: verdict.severity,
-        category: verdict.category,
-        proof: proof ? `/proof/${proof}` : null,
-      });
+      await notifyWatchers(
+        group,
+        {
+          url,
+          title: verdict.title,
+          summary: verdict.summary,
+          severity: verdict.severity,
+          category: verdict.category,
+          proof: proof ? `/proof/${proof}` : null,
+        },
+        language,
+      );
       await db
         .from("watches")
         .update({ last_checked_at: new Date().toISOString(), last_status: "alert", last_content_hash: nextSnapshot })
