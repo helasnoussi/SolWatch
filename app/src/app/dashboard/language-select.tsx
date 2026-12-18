@@ -1,14 +1,14 @@
 "use client";
 
 import { useTransition } from "react";
-import { LANGUAGES } from "@/lib/languages";
+import { NATIVE_NAMES } from "@/lib/languages";
 import { setLanguage } from "./actions";
 
-export function LanguageSelect({ value }: { value: string }) {
+export function LanguageSelect({ value, label }: { value: string; label: string }) {
   const [pending, startTransition] = useTransition();
   return (
     <label className="flex items-center gap-2 text-xs text-muted">
-      Alert language
+      {label}
       <select
         name="language"
         value={value}
@@ -16,7 +16,7 @@ export function LanguageSelect({ value }: { value: string }) {
         onChange={(e) => startTransition(() => setLanguage(e.target.value))}
         className="rounded-md border border-border bg-background px-2 py-1 text-foreground outline-none focus:border-sol-purple"
       >
-        {Object.entries(LANGUAGES).map(([code, name]) => (
+        {Object.entries(NATIVE_NAMES).map(([code, name]) => (
           <option key={code} value={code}>
             {name}
           </option>

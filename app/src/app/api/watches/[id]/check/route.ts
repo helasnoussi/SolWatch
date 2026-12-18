@@ -32,14 +32,14 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/watches/[i
   // Each check spends scraping, AI and voice credits: one every 15 seconds per page.
   if (watch.last_checked_at && Date.now() - Date.parse(watch.last_checked_at) < COOLDOWN_MS) {
     return NextResponse.json(
-      { status: "error", error: "Please wait a few seconds between two checks of the same page." },
+      { status: "error", error: "Please wait a few seconds between two checks of the same page.", code: "checkCooldown" },
       { status: 429 },
     );
   }
 
   // And at most MAX_MANUAL_ACTIONS manual checks per account per day.
   if (!(await takeManualAction(user.id))) {
-    return NextResponse.json({ status: "error", error: DAILY_LIMIT_MESSAGE }, { status: 429 });
+    return NextResponse.json({ status: "error", error: DAILY_LIMIT_MESSAGE, code: "dailyLimit" }, { status: 429 });
   }
 
   // Admin read: the other watchers' rows are not visible to this user.

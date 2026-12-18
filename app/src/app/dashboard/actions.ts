@@ -10,7 +10,8 @@ import { attachMonitor as attachSharedMonitor, syncMonitor } from "@/lib/shared-
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { canAddWatch, watchRoom } from "@/lib/limits";
-import { DAILY_LIMIT_MESSAGE, takeManualAction } from "@/lib/quota";
+import type { DashboardTextKey } from "@/lib/i18n/dashboard";
+import { takeManualAction } from "@/lib/quota";
 import { LINK_TTL_MS, botLink, hashLinkToken, newLinkToken } from "@/lib/telegram-personal";
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServer>>;
@@ -143,47 +144,48 @@ const DEMO_POSTS = [
 ];
 
 /** Publishes the next fictional announcement on the demo blog (counts as a manual action). */
-export async function publishDemoPost(): Promise<{ ok: boolean; message: string }> {
+/** `message` is a key of the dashboard text, shown in the user's language. */
+export async function publishDemoPost(): Promise<{ ok: boolean; message: DashboardTextKey }> {
   const supabase = await createSupabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, message: "Please sign in again." };
-  if (!(await takeManualAction(user.id))) return { ok: false, message: DAILY_LIMIT_MESSAGE };
+  if (!user) return { ok: false, message: "signInAgain" };
+  if (!(await takeManualAction(user.id))) return { ok: false, message: "dailyLimit" };
   const admin = createSupabaseAdmin();
   const { count } = await admin.from("demo_posts").select("*", { count: "exact", head: true });
   const post = DEMO_POSTS[((count ?? 1) - 1) % DEMO_POSTS.length];
   await admin.from("demo_posts").insert(post);
   revalidatePath("/demo");
-  return { ok: true, message: "Announcement published on the demo blog. Press Check now to let the agent read it." };
+  return { ok: true, message: "demoPublished" };
 }
 
 /**
  * Asks Firecrawl to run the page's monitor now (RLS: only the owner can read
  * the watch). The monitor is shared: a change alerts everyone watching the page.
  */
-export async function runMonitorNow(id: string) {
+export async function runMonitorNow(id: string): Promise<{ ok: boolean; message: DashboardTextKey }> {
   const supabase = await createSupabaseServer();
   const { data: watch } = await supabase
     .from("watches")
     .select("firecrawl_monitor_id")
     .eq("id", id)
     .maybeSingle();
-  if (!watch?.firecrawl_monitor_id) return { ok: false, message: "Monitor unavailable." };
+  if (!watch?.firecrawl_monitor_id) return { ok: false, message: "monitorUnavailable" };
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user || !(await takeManualAction(user.id))) return { ok: false, message: DAILY_LIMIT_MESSAGE };
+  if (!user || !(await takeManualAction(user.id))) return { ok: false, message: "dailyLimit" };
   try {
     await runWatchMonitor(watch.firecrawl_monitor_id);
-    return { ok: true, message: "Monitor running on Firecrawl… an alert will appear here if the page changed." };
+    return { ok: true, message: "monitorRunning" };
   } catch (e) {
     // Firecrawl answers 409 while a check is running and 429 past 3 manual runs per minute.
     const status = (e as { status?: number; statusCode?: number }).status ?? (e as { statusCode?: number }).statusCode;
-    if (status === 409) return { ok: true, message: "A Firecrawl check is already running for this page… the alert will appear here." };
-    if (status === 429) return { ok: false, message: "Firecrawl rate limit: wait a minute, or use Check now." };
+    if (status === 409) return { ok: true, message: "monitorBusy" };
+    if (status === 429) return { ok: false, message: "monitorRateLimit" };
     console.error("Run monitor failed:", e);
-    return { ok: false, message: "Live analysis is paused for now. Existing alerts stay verifiable on-chain." };
+    return { ok: false, message: "paused" };
   }
 }
 

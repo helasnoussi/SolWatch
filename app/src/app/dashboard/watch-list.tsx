@@ -2,10 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { LocalTime } from "@/components/local-time";
+import type { DashboardText } from "@/lib/i18n/dashboard";
+import { fill } from "@/lib/i18n/fill";
+import { statusLabel } from "@/lib/i18n/labels";
 import { deleteWatch, publishDemoPost, runMonitorNow, toggleWatch } from "./actions";
 import { ALERT_EVENT } from "./alert-feed";
-
-const PAUSED_MESSAGE = "Live analysis is paused for now. Existing alerts stay verifiable on-chain.";
 
 export type WatchRow = {
   id: string;
@@ -17,26 +18,34 @@ export type WatchRow = {
   firecrawl_monitor_id: string | null;
 };
 
-export function WatchList({ watches, demoUrl, guest }: { watches: WatchRow[]; demoUrl: string; guest: boolean }) {
+export function WatchList({
+  watches,
+  demoUrl,
+  guest,
+  t,
+}: {
+  watches: WatchRow[];
+  demoUrl: string;
+  guest: boolean;
+  t: DashboardText;
+}) {
   if (watches.length === 0) {
     return (
       <p className="mt-4 text-sm text-muted">
-        {guest
-          ? "No pages yet. Follow an official source above, or try the demo blog."
-          : "No pages yet. Add a protocol blog or announcements page (up to 5), or an official source above."}
+        {guest ? t.noPagesGuest : t.noPages}
       </p>
     );
   }
   return (
     <ul className="mt-4 space-y-2">
       {watches.map((w) => (
-        <WatchItem key={w.id} watch={w} isDemo={w.url === demoUrl} />
+        <WatchItem key={w.id} watch={w} isDemo={w.url === demoUrl} t={t} />
       ))}
     </ul>
   );
 }
 
-function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
+function WatchItem({ watch, isDemo, t }: { watch: WatchRow; isDemo: boolean; t: DashboardText }) {
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -48,25 +57,25 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
       const res = await fetch(`/api/watches/${watch.id}/check`, { method: "POST" });
       const body = await res.json();
       if (res.status === 429) {
-        setResult(body.error ?? "Please wait before checking again.");
+        setResult(t[body.code as keyof DashboardText] ?? body.error ?? t.checkCooldown);
         return;
       }
       if (body.status === "alert") window.dispatchEvent(new CustomEvent(ALERT_EVENT, { detail: body.alertId }));
       setResult(
         body.status === "alert"
-          ? "New alert!"
+          ? t.resultAlert
           : body.status === "baseline"
-            ? "Snapshot saved. Future changes will be detected."
+            ? t.resultBaseline
             : body.status === "unchanged"
-              ? "No change since last check."
+              ? t.resultUnchanged
               : body.status === "insignificant"
-                ? "Changed, but nothing worth an alert."
+                ? t.resultInsignificant
                 : body.status === "paused"
-                  ? PAUSED_MESSAGE
-                  : `Error: ${body.error ?? res.statusText}`,
+                  ? t.paused
+                  : fill(t.errorPrefix, { error: body.error ?? res.statusText }),
       );
     } catch (e) {
-      setResult(`Error: ${(e as Error).message}`);
+      setResult(fill(t.errorPrefix, { error: (e as Error).message }));
     } finally {
       setChecking(false);
     }
@@ -89,7 +98,7 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
             disabled={pending}
             onChange={(e) => startTransition(() => toggleWatch(watch.id, e.target.checked))}
           />
-          active
+          {t.active}
         </label>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
@@ -98,43 +107,43 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
           disabled={checking}
           className="rounded-full bg-sol-purple/20 px-3 py-1 text-sol-purple hover:bg-sol-purple/30 disabled:opacity-60"
         >
-          {checking ? "Agent working…" : "Check now"}
+          {checking ? t.agentWorking : t.checkNow}
         </button>
         {isDemo && (
           <button
             onClick={() =>
               startTransition(async () => {
                 const r = await publishDemoPost();
-                setResult(r.message);
+                setResult(t[r.message]);
               })
             }
             disabled={pending}
             className="rounded-full bg-sol-green/15 px-3 py-1 text-sol-green hover:bg-sol-green/25 disabled:opacity-60"
           >
-            Publish a demo announcement
+            {t.publishDemo}
           </button>
         )}
         <button
-          onClick={() => confirm("Stop watching this page?") && startTransition(() => deleteWatch(watch.id))}
+          onClick={() => confirm(t.confirmRemove) && startTransition(() => deleteWatch(watch.id))}
           className="ml-auto text-muted hover:text-red-400"
         >
-          Remove
+          {t.remove}
         </button>
       </div>
       {watch.firecrawl_monitor_id && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-sol-teal">
-          <span className="h-1.5 w-1.5 rounded-full bg-sol-teal" /> Firecrawl Monitor live · changes arrive by webhook
+          <span className="h-1.5 w-1.5 rounded-full bg-sol-teal" /> {t.monitorLive}
           <button
             onClick={() =>
               startTransition(async () => {
                 const r = await runMonitorNow(watch.id);
-                setResult(r.message);
+                setResult(t[r.message]);
               })
             }
             disabled={pending}
             className="ml-auto text-sol-teal underline-offset-2 hover:underline disabled:opacity-60"
           >
-            Run monitor now
+            {t.runMonitor}
           </button>
         </p>
       )}
@@ -142,13 +151,13 @@ function WatchItem({ watch, isDemo }: { watch: WatchRow; isDemo: boolean }) {
         {result ??
           (watch.last_checked_at
             ? watch.last_status === "live analysis paused"
-              ? PAUSED_MESSAGE
+              ? t.paused
               : (
                 <>
-                  Last check <LocalTime iso={watch.last_checked_at} /> · {watch.last_status}
+                  {t.lastCheck} <LocalTime iso={watch.last_checked_at} /> · {statusLabel(t, watch.last_status)}
                 </>
               )
-            : "Never checked")}
+            : t.neverChecked)}
       </p>
     </li>
   );

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LocalTime } from "@/components/local-time";
-import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
+import type { DashboardText } from "@/lib/i18n/dashboard";
+import { fill } from "@/lib/i18n/fill";
+import { categoryLabel, severityLabel } from "@/lib/i18n/labels";
 import { formatPublished, isOlderPost } from "@/lib/published";
 import { explorerTx, proofPath } from "@/lib/solana/program";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
@@ -39,8 +41,8 @@ export const ALERT_EVENT = "solwatch:alert";
 const isVoiceError = (error: string) => error.startsWith("voice:") || error.startsWith("audio upload:");
 
 /** Turns raw provider errors into a short note for the card. */
-export function friendlyError(error: string): string {
-  if (error.startsWith("solana:")) return "On-chain proof could not be written for this alert.";
+export function friendlyError(error: string, t: Pick<DashboardText, "proofFailed">): string {
+  if (error.startsWith("solana:")) return t.proofFailed;
   return error;
 }
 
@@ -85,7 +87,7 @@ function playAlert(severity: number, voice: Promise<string | null>) {
   });
 }
 
-export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAlerts: AlertRow[] }) {
+export function AlertFeed({ userId, initialAlerts, t }: { userId: string; initialAlerts: AlertRow[]; t: DashboardText }) {
   const [alerts, setAlerts] = useState(initialAlerts);
   const [autoplay, setAutoplay] = useState(true);
   const autoplayRef = useRef(true);
@@ -193,16 +195,14 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
             autoplayRef.current = e.target.checked;
           }}
         />
-        Read new alerts aloud
+        {t.readAloud}
         <span className="ml-auto flex items-center gap-1.5">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-sol-green" /> live
+          <span className="h-2 w-2 animate-pulse rounded-full bg-sol-green" /> {t.live}
         </span>
       </label>
 
       {alerts.length === 0 && (
-        <p className="mt-6 text-sm text-muted">
-          No alerts yet. The agent checks your pages every day, or press “Check now”.
-        </p>
+        <p className="mt-6 text-sm text-muted">{t.noAlerts}</p>
       )}
 
       <ul className="mt-3 space-y-3">
@@ -215,12 +215,12 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
           >
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className={`rounded-full px-2 py-0.5 font-medium ${severityStyle[a.severity]}`}>
-                {SEVERITY_LABELS[a.severity]}
+                {severityLabel(t, a.severity)}
               </span>
-              <span className="text-muted">{CATEGORY_LABELS[a.category as Category] ?? a.category}</span>
+              <span className="text-muted">{categoryLabel(t, a.category)}</span>
               {isOlderPost(a.published_on, a.created_at) && (
                 <span className="rounded-full bg-zinc-500/20 px-2 py-0.5 font-medium text-zinc-300">
-                  Older post · {formatPublished(a.published_on!)}
+                  {fill(t.olderPost, { date: formatPublished(a.published_on!) })}
                 </span>
               )}
               <span className="ml-auto text-muted">
@@ -242,26 +242,26 @@ export function AlertFeed({ userId, initialAlerts }: { userId: string; initialAl
                 className="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs hover:border-sol-purple disabled:opacity-60"
               >
                 {voiceStatus[a.id] === "loading"
-                  ? "Generating voice…"
+                  ? t.voiceGenerating
                   : voiceStatus[a.id] === "error"
-                    ? "Voice unavailable, try again"
-                    : "▶ Play voice"}
+                    ? t.voiceUnavailable
+                    : t.playVoice}
               </button>
             )}
             <div className="mt-3 flex flex-wrap gap-3 text-xs">
               {proofPath(a) && (
                 <Link href={proofPath(a)!} className="text-sol-green hover:underline">
-                  ✓ Verify on-chain proof
+                  {t.verifyProof}
                 </Link>
               )}
               {a.tx_signature && (
                 <a href={explorerTx(a.tx_signature)} target="_blank" rel="noreferrer" className="text-muted hover:underline">
-                  Transaction ↗
+                  {t.transaction}
                 </a>
               )}
               {a.errors?.some((e) => !isVoiceError(e)) && (
                 <span className="text-amber-400">
-                  {[...new Set(a.errors.filter((e) => !isVoiceError(e)).map(friendlyError))].join(" · ")}
+                  {[...new Set(a.errors.filter((e) => !isVoiceError(e)).map((e) => friendlyError(e, t)))].join(" · ")}
                 </span>
               )}
             </div>

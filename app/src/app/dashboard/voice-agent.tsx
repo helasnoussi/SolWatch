@@ -3,17 +3,9 @@
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useRef, useState } from "react";
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
+import type { DashboardText } from "@/lib/i18n/dashboard";
 import { LANGUAGES, isLanguageCode } from "@/lib/languages";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
-
-const FIRST_MESSAGES: Record<string, string> = {
-  en: "Hi, I'm SolWatch. Want a quick briefing on your latest protocol alerts?",
-  fr: "Bonjour, ici SolWatch. Je vous fais un point rapide sur vos dernières alertes ?",
-  es: "Hola, soy SolWatch. ¿Quieres un resumen rápido de tus últimas alertas?",
-  de: "Hallo, hier ist SolWatch. Soll ich dir kurz deine neuesten Warnungen zusammenfassen?",
-  pt: "Olá, aqui é o SolWatch. Quer um resumo rápido dos seus alertas mais recentes?",
-  it: "Ciao, sono SolWatch. Vuoi un breve riepilogo dei tuoi ultimi avvisi?",
-};
 
 /**
  * The user's data for the agent. Read in the browser with the user's session,
@@ -53,15 +45,15 @@ const loadContext = {
   },
 };
 
-export function VoiceAgent({ language }: { language: string }) {
+export function VoiceAgent({ language, t }: { language: string; t: DashboardText }) {
   return (
     <ConversationProvider>
-      <VoiceAgentPanel language={language} />
+      <VoiceAgentPanel language={language} t={t} />
     </ConversationProvider>
   );
 }
 
-function VoiceAgentPanel({ language }: { language: string }) {
+function VoiceAgentPanel({ language, t }: { language: string; t: DashboardText }) {
   const [error, setError] = useState<string | null>(null);
   const [lastLine, setLastLine] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
@@ -80,7 +72,7 @@ function VoiceAgentPanel({ language }: { language: string }) {
 
   const conversation = useConversation({
     onError: (message) => setError(String(message)),
-    onMessage: ({ message, source }) => setLastLine(`${source === "user" ? "You" : "SolWatch"}: ${message}`),
+    onMessage: ({ message, source }) => setLastLine(`${source === "user" ? t.voiceYou : "SolWatch"}: ${message}`),
     onModeChange: ({ mode }) => {
       if (mode === "speaking") answerStarted.current = true;
       else if (answerStarted.current) resumeListening();
@@ -108,7 +100,7 @@ function VoiceAgentPanel({ language }: { language: string }) {
     if (!text) return;
     waitForAnswer();
     conversation.sendUserMessage(text);
-    setLastLine(`You: ${text}`);
+    setLastLine(`${t.voiceYou}: ${text}`);
     setTyped("");
   }
 
@@ -130,7 +122,7 @@ function VoiceAgentPanel({ language }: { language: string }) {
         connectionType: "websocket",
         dynamicVariables: {
           user_language: LANGUAGES[code],
-          greeting: FIRST_MESSAGES[code] ?? FIRST_MESSAGES.en,
+          greeting: t.voiceGreeting,
           alerts_context: alertsContext,
           pages_context: pagesContext,
         },
@@ -143,9 +135,9 @@ function VoiceAgentPanel({ language }: { language: string }) {
       const name = (e as Error).name;
       setError(
         name === "NotAllowedError"
-          ? "Microphone blocked. Allow it for this site in your browser settings (lock icon next to the address), then try again."
+          ? t.voiceMicBlocked
           : name === "NotFoundError"
-            ? "No microphone found on this device."
+            ? t.voiceNoMic
             : (e as Error).message,
       );
     }
@@ -159,22 +151,22 @@ function VoiceAgentPanel({ language }: { language: string }) {
           className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-xl transition ${
             active ? "bg-red-500/20 text-red-300 hover:bg-red-500/30" : "bg-sol-purple text-white hover:bg-sol-violet"
           } ${isSpeaking ? "ring-4 ring-sol-green/40" : ""}`}
-          aria-label={active ? "End conversation" : "Talk to SolWatch"}
+          aria-label={active ? t.voiceEnd : t.voiceStart}
         >
           {active ? "■" : "🎙"}
         </button>
         <div className="min-w-0">
-          <div className="font-medium">Ask SolWatch out loud</div>
+          <div className="font-medium">{t.voiceTitle}</div>
           <div className="text-xs text-muted">
             {status === "connected"
               ? isSpeaking
-                ? "Speaking…"
+                ? t.voiceSpeaking
                 : waiting
-                  ? "Thinking…"
-                  : "Listening… try “Any critical alerts this week?”"
+                  ? t.voiceThinking
+                  : t.voiceListening
               : status === "connecting"
-                ? "Connecting…"
-                : "Voice analyst powered by ElevenAgents. It reads only your alerts. Headphones recommended."}
+                ? t.voiceConnecting
+                : t.voiceIdle}
           </div>
         </div>
       </div>
@@ -185,14 +177,14 @@ function VoiceAgentPanel({ language }: { language: string }) {
             disabled={waiting || isSpeaking}
             className="rounded-full border border-border px-3 py-1.5 text-xs hover:border-sol-green disabled:opacity-40"
           >
-            ✓ Done talking
+            {t.voiceDoneTalking}
           </button>
           <form onSubmit={sendTyped} className="flex min-w-0 flex-1 gap-2">
             <input
               name="question"
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              placeholder="Noisy room? Type your question"
+              placeholder={t.voiceTypePlaceholder}
               className="min-w-0 flex-1 rounded-full border border-border bg-transparent px-3 py-1.5 text-xs outline-none focus:border-sol-purple"
             />
             <button
@@ -200,7 +192,7 @@ function VoiceAgentPanel({ language }: { language: string }) {
               disabled={!typed.trim() || waiting}
               className="rounded-full bg-sol-purple px-3 py-1.5 text-xs text-white disabled:opacity-40"
             >
-              Ask
+              {t.voiceAsk}
             </button>
           </form>
         </div>
