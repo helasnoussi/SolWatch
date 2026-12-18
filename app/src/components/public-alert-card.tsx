@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
-import { LANGUAGES, isLanguageCode } from "@/lib/languages";
+import { DASHBOARD_TEXT, type DashboardText } from "@/lib/i18n/dashboard";
+import { fill } from "@/lib/i18n/fill";
+import { categoryLabel, severityLabel } from "@/lib/i18n/labels";
 import type { PublicAlert } from "@/lib/public-alerts";
 
 const severityStyle: Record<number, string> = {
@@ -10,21 +11,38 @@ const severityStyle: Record<number, string> = {
 };
 
 /** One alert about an official source, as shown on /alerts and the dashboard. */
-export function PublicAlertCard({ alert: a, heading: Heading = "h2" }: { alert: PublicAlert; heading?: "h2" | "h3" | "h4" }) {
+export function PublicAlertCard({
+  alert: a,
+  heading: Heading = "h2",
+  t = DASHBOARD_TEXT,
+  locale = "en-GB",
+}: {
+  alert: PublicAlert;
+  heading?: "h2" | "h3" | "h4";
+  /** Interface text; English on /alerts. */
+  t?: DashboardText;
+  /** Language the detection date is written in. */
+  locale?: string;
+}) {
   return (
     <li className="rounded-2xl border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className={`rounded-full px-2 py-0.5 font-medium ${severityStyle[a.severity] ?? ""}`}>
-          {SEVERITY_LABELS[a.severity] ?? a.severity}
+          {severityLabel(t, a.severity)}
         </span>
-        <span className="text-muted">{CATEGORY_LABELS[a.category as Category] ?? a.category}</span>
+        <span className="text-muted">{categoryLabel(t, a.category)}</span>
         {a.published?.older && (
           <span className="rounded-full bg-zinc-500/20 px-2 py-0.5 font-medium text-zinc-300">
-            Older post · {a.published.on}
+            {fill(t.olderPost, { date: a.published.on })}
           </span>
         )}
         <time dateTime={a.detectedAt} className="ml-auto text-muted">
-          {new Date(a.detectedAt).toUTCString().replace(" GMT", " UTC")}
+          {new Date(a.detectedAt).toLocaleString(locale, {
+            dateStyle: "medium",
+            timeStyle: "medium",
+            timeZone: "UTC",
+          })}{" "}
+          UTC
         </time>
       </div>
       <Heading className="mt-2 font-semibold" lang={a.language}>
@@ -35,16 +53,14 @@ export function PublicAlertCard({ alert: a, heading: Heading = "h2" }: { alert: 
       </p>
       <div className="mt-3 flex flex-wrap gap-3 text-xs">
         <a href={a.source.url} target="_blank" rel="noreferrer" className="text-muted hover:underline">
-          Source: {a.source.label} ↗
+          {fill(t.source, { source: a.source.label })}
         </a>
         <Link href={a.proof} className="text-sol-green hover:underline">
-          ✓ Verify on-chain proof
+          {t.verifyProof}
         </Link>
         {a.translatedFrom && (
-          <span className="text-muted">
-            Translated from {isLanguageCode(a.translatedFrom) ? LANGUAGES[a.translatedFrom] : a.translatedFrom}: the
-            proof covers the original
-          </span>
+          // Only English alerts are translated (see missingTranslations).
+          <span className="text-muted">{t.translatedFromEnglish}</span>
         )}
       </div>
     </li>
