@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LanguagePicker } from "@/components/language-picker";
 import { Logo } from "@/components/logo";
 import { TELEGRAM_CHANNEL_URL } from "@/lib/site";
 import { SOLWATCH_PROGRAM_ADDRESS, explorerAddress } from "@/lib/solana/program";
@@ -73,6 +74,16 @@ export default function Home() {
             <p className="mt-4 text-xs text-sol-purple">{s.by}</p>
           </div>
         ))}
+      </section>
+
+      <section className="mt-4 rounded-2xl border border-border bg-surface p-5">
+        <div className="font-mono text-xs text-sol-green">In your language</div>
+        <h2 className="mt-2 text-lg font-semibold">Alerts written and spoken in 12 languages</h2>
+        <p className="mt-2 mb-4 max-w-2xl text-sm text-muted">
+          Protocols announce in technical English. SolWatch summarises every change and reads it aloud in the language
+          you pick, on your dashboard and in your private Telegram messages.
+        </p>
+        <LanguagePicker />
       </section>
 
       <section className="mt-4 rounded-2xl border border-border bg-surface p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
