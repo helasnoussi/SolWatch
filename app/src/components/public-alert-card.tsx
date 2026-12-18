@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CATEGORY_LABELS, SEVERITY_LABELS, type Category } from "@/lib/categories";
+import { LANGUAGES, isLanguageCode } from "@/lib/languages";
 import type { PublicAlert } from "@/lib/public-alerts";
 
 const severityStyle: Record<number, string> = {
@@ -39,6 +40,12 @@ export function PublicAlertCard({ alert: a, heading: Heading = "h2" }: { alert: 
         <Link href={a.proof} className="text-sol-green hover:underline">
           ✓ Verify on-chain proof
         </Link>
+        {a.translatedFrom && (
+          <span className="text-muted">
+            Translated from {isLanguageCode(a.translatedFrom) ? LANGUAGES[a.translatedFrom] : a.translatedFrom}: the
+            proof covers the original
+          </span>
+        )}
       </div>
     </li>
   );

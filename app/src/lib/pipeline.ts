@@ -1,10 +1,13 @@
 import "server-only";
+import { after } from "next/server";
+import { translateChange } from "./alert-translations";
 import { analyzeChange, type Verdict } from "./analyze";
 import { scrapePage } from "./firecrawl";
 import { sha256, toHex } from "./hash";
 import { isOlderPost, publicationDate } from "./published";
 import { logAlertOnchain } from "./solana/agent";
 import { LANGUAGES, isLanguageCode, type LanguageCode } from "./languages";
+import { isOfficialSource } from "./public-alerts";
 import { OFFICIAL_SOURCES } from "./suggested-sources";
 import { createSupabaseAdmin } from "./supabase/admin";
 import { postToChannel } from "./telegram-channel";
@@ -25,6 +28,16 @@ export type CheckResult =
   | { status: "alert"; alertId: string; errors: string[] }
   | { status: "paused" }
   | { status: "error"; error: string };
+
+/** Runs after the response when called during a request, else right away (scripts, tests). */
+function inBackground(what: string, task: () => Promise<unknown>) {
+  const run = () => task().catch((e: unknown) => console.error(`Failed ${what}:`, e));
+  try {
+    after(run);
+  } catch {
+    void run();
+  }
+}
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -164,6 +177,7 @@ export async function checkUrl(
   }
 
   let failed = false;
+  const written = new Map<LanguageCode, { title: string; summary: string }>();
   for (const [language, group] of byLanguage) {
     try {
       const verdict = await provider("claude", () =>
@@ -192,6 +206,7 @@ export async function checkUrl(
         diff: page.diff,
       });
       for (const w of group) results.set(w.id, alert(w));
+      written.set(language, { title: verdict.title, summary: verdict.summary });
       await postToChannel({
         url,
         language,
@@ -225,6 +240,13 @@ export async function checkUrl(
   }
   // A failed verdict is retried next time against the same reference.
   if (!failed) await page.commit?.();
+  // Official sources are mostly watched in English: other languages get a
+  // translation for the dashboards, after the response (the daily cron
+  // catches up whatever fails).
+  const english = written.get("en");
+  if (english && isOfficialSource(url)) {
+    inBackground("translating the alert", () => translateChange({ contentHash, ...english }, written.keys()));
+  }
   return results;
 }
 
