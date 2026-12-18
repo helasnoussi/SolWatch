@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { fill } from "@/lib/i18n/fill";
 import { LANGUAGES, LANGUAGE_COOKIE, NATIVE_NAMES, languageFromCookies, type LanguageCode } from "@/lib/languages";
 
 const listeners = new Set<() => void>();
@@ -20,25 +22,38 @@ function choose(code: LanguageCode) {
 
 /**
  * Alert language picked before signing in. Kept in a cookie that the
- * dashboard saves to the new account; the server renders nothing selected
- * (it cannot read the choice during hydration without error #418).
+ * dashboard saves to the new account. The server reads the same cookie
+ * (`initial`), so both sides render the same choice (no error #418), and the
+ * page is rendered again in the picked language.
  */
-export function LanguagePicker() {
+export function LanguagePicker({
+  initial,
+  t,
+}: {
+  initial: LanguageCode | null;
+  t: { label: string; hint: string; startIn: string };
+}) {
+  const router = useRouter();
   const picked = useSyncExternalStore(
     subscribe,
     () => languageFromCookies(document.cookie),
-    () => null,
+    () => initial,
   );
   return (
     <div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Alert language">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t.label}>
         {(Object.keys(LANGUAGES) as LanguageCode[]).map((code) => (
           <button
             key={code}
             type="button"
             lang={code}
             aria-pressed={picked === code}
-            onClick={() => choose(code)}
+            onClick={() => {
+              choose(code);
+              // A ?lang= in the address would win over the new choice: drop it.
+              if (new URLSearchParams(window.location.search).has("lang")) router.replace("/", { scroll: false });
+              else router.refresh();
+            }}
             className={`rounded-full border px-3 py-1 text-sm transition-colors ${
               picked === code
                 ? "border-sol-purple bg-sol-purple text-white"
@@ -52,10 +67,10 @@ export function LanguagePicker() {
       <p className="mt-4 text-sm text-muted">
         {picked ? (
           <Link href="/login" className="font-medium text-sol-green hover:underline">
-            Start watching, alerts in {NATIVE_NAMES[picked]} →
+            {fill(t.startIn, { language: NATIVE_NAMES[picked] })}
           </Link>
         ) : (
-          "Pick yours, then start watching. You can change it any time from your dashboard."
+          t.hint
         )}
       </p>
     </div>

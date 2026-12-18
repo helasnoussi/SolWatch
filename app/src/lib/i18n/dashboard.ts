@@ -1,4 +1,4 @@
-// Interface text (dashboard, Telegram bot, sign-in, privacy), in every alert language. English is the source:
+// Interface text (home, dashboard, Telegram bot, sign-in, privacy), in every alert language. English is the source:
 // the other languages live in dashboard-text.json, written by
 // scripts/translate-dashboard-text.mts (a missing key falls back to English).
 // Placeholders such as {n} are filled with `fill`.
@@ -131,6 +131,41 @@ export const DASHBOARD_TEXT = {
     "✅ Connected. New alerts about the pages you watch on SolWatch will arrive here, in your alert language.\n\nSend /stop to disconnect.",
   tgAlreadyConnected: "You are connected: new alerts about the pages you watch arrive here. Send /stop to disconnect.",
   tgHello: "Hi! I send SolWatch alerts about the pages you watch. {hint}",
+
+  // Home page
+  homeLatestAlerts: "Latest alerts",
+  homeTitle: "Never miss what {protocols} announce.",
+  homeTitleProtocols: "Solana protocols",
+  homeIntro:
+    "SolWatch is an AI agent that watches protocol announcements for you, tells you out loud what changed, and proves every alert on-chain.",
+  homeStart: "Start watching",
+  homeProgram: "View the program on devnet",
+  homeStepWatch: "Watch",
+  homeStepWatchText: "Add the official pages of the protocols you follow: blogs, announcements, governance forums.",
+  homeStepJudge: "Judge",
+  homeStepJudgeText: "An AI analyst reads every change, drops the noise and writes a short alert with a severity.",
+  homeStepHear: "Hear",
+  homeStepHearText: "Each alert is spoken aloud and lands in your live dashboard the moment it is detected.",
+  homeStepVerify: "Verify",
+  homeStepVerifyText:
+    "Hashes of the page, the summary and a timestamp are written to a Solana program. Anyone can check them.",
+  homeLanguageTag: "In your language",
+  homeLanguageTitle: "Alerts written and spoken in 12 languages",
+  homeLanguageText:
+    "Protocols announce in technical English. SolWatch summarises every change and reads it aloud in the language you pick, on your dashboard and in your private Telegram messages.",
+  homePickHint: "Pick yours, then start watching. You can change it any time from your dashboard.",
+  homeStartIn: "Start watching, alerts in {language} →",
+  homeTelegramTag: "On Telegram",
+  homeTelegramTitle: "Get the alerts where you already read",
+  homeTelegramText:
+    "Follow the public channel for alerts about official Solana sources: validator releases, network status, governance forums and news. Or connect the bot from your dashboard to get the alerts of your own pages, in your language, as private messages.",
+  homeJoinChannel: "Join @SolWatchAlerts",
+  homePersonalAlerts: "Personal alerts",
+  homeAgentsTag: "For AI agents · x402",
+  homeAgentsTitle: "Pay per call, in USDC on Solana",
+  homeAgentsText:
+    "Other agents can buy the verified alert feed with no account and no API key: 0.001 USDC per request, paid on Solana with the x402 protocol. Every alert comes with its on-chain proof.",
+  homeFooterProgram: "Program {address} · Solana devnet",
 
   // Sign-in page
   loginTitle: "Sign in",
