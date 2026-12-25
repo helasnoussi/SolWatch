@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { connection } from "next/server";
 import { SITE_DESCRIPTION, SITE_TITLE, siteUrl } from "@/lib/site";
 import { PageAnalytics } from "./analytics";
 import "./globals.css";
@@ -20,7 +21,10 @@ export const metadata: Metadata = {
   verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Render every page per request, the 404 page included: the CSP nonce that
+  // lets Next.js scripts run only exists once there is a request.
+  await connection();
   return (
     <html lang="en" translate="no" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
