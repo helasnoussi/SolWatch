@@ -170,6 +170,7 @@ For personal Telegram alerts, set `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 
 - Only hashes are written on-chain; the agent wallet holds devnet SOL and devnet USDC only.
 - The paid feed exposes only alerts about public sources, never a user's own watch list. The public `/alerts` page and proof pages show only alerts about the official sources SolWatch suggests (not the demo blog), with no information about who watches them.
 - The Telegram channel follows the same rule as `/alerts`: only alerts about current official sources, never a user's own pages or the demo blog. In private chats the bot only reads `/start <token>` and `/stop`; its webhook checks Telegram's secret header (`TELEGRAM_WEBHOOK_SECRET`), and a chat gets only the alerts of the account it is linked to.
+- Content Security Policy on every response, with a fresh nonce per request (`app/src/proxy.ts`, `app/src/lib/csp.ts`): inline scripts run only with that nonce, and the browser may connect only to the app, Supabase and ElevenLabs. No page can be framed (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), and the other security headers are in `app/next.config.ts`. A new browser-side service needs its domain added in `csp.ts`.
 - Vercel Web Analytics counts page views without cookies, and query strings are stripped before sending (`app/src/app/analytics.tsx`).
 
 ## License
