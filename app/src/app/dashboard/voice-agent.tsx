@@ -120,6 +120,11 @@ function VoiceAgentPanel({ language, t }: { language: string; t: DashboardText }
       conversation.startSession({
         signedUrl: body.signedUrl,
         connectionType: "websocket",
+        // Browsers that cannot record at the agent's sample rate (Firefox) need a
+        // resampler, which the SDK otherwise fetches from cdn.jsdelivr.net: the
+        // CSP blocks that, so serve our own copy (@alexanderolsen/libsamplerate-js
+        // 2.1.2, the version the SDK pins).
+        libsampleratePath: "/worklets/libsamplerate.worklet.js",
         dynamicVariables: {
           user_language: LANGUAGES[code],
           greeting: t.voiceGreeting,
