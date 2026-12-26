@@ -27,6 +27,7 @@ impl LogAlertArgs {
 
 /// Legacy: one Alert account per alert. Kept so the accounts created before
 /// `record_alert` stay decodable from the IDL; the app no longer calls it.
+/// Its seeds use the signer, so it stops working on a rotated registry.
 #[derive(Accounts)]
 pub struct LogAlert<'info> {
     #[account(mut)]

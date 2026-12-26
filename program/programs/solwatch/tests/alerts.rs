@@ -12,9 +12,11 @@ use {
     solana_message::{Message, VersionedMessage},
     solana_signer::Signer,
     solana_transaction::versioned::VersionedTransaction,
-    anchor_lang::{AnchorDeserialize, Discriminator},
+    anchor_lang::{solana_program::bpf_loader_upgradeable, Event},
     base64::{engine::general_purpose::STANDARD, Engine},
-    solwatch::{Alert, AlertRecorded, LogAlertArgs, Registry, ALERT_SEED, REGISTRY_SEED},
+    solwatch::{
+        Alert, AlertRecorded, AuthorityRotated, LogAlertArgs, Registry, ALERT_SEED, REGISTRY_SEED,
+    },
 };
 
 const PROGRAM_SO: &[u8] = include_bytes!(concat!(
@@ -58,6 +60,30 @@ impl Env {
         let account = self.svm.get_account(key).expect("account missing");
         T::try_deserialize(&mut account.data.as_slice()).unwrap()
     }
+
+    /// LiteSVM deploys programs without an upgrade authority: write one into
+    /// the ProgramData header (u32 tag, u64 slot, Option<Pubkey> at byte 12).
+    fn set_upgrade_authority(&mut self, program: &Pubkey, authority: Option<Pubkey>) {
+        let key = program_data_address(program);
+        let mut account = self.svm.get_account(&key).expect("program data missing");
+        account.data[12..45].fill(0);
+        if let Some(authority) = authority {
+            account.data[12] = 1;
+            account.data[13..45].copy_from_slice(authority.as_ref());
+        }
+        self.svm.set_account(key, account).unwrap();
+    }
+
+    /// A funded keypair.
+    fn wallet(&mut self) -> Keypair {
+        let wallet = Keypair::new();
+        self.svm.airdrop(&wallet.pubkey(), 1_000_000_000).unwrap();
+        wallet
+    }
+}
+
+fn program_data_address(program: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[program.as_ref()], &bpf_loader_upgradeable::id()).0
 }
 
 fn registry_pda(authority: &Pubkey) -> Pubkey {
@@ -114,14 +140,36 @@ fn record_alert_ix(signer: &Pubkey, registry_owner: &Pubkey, args: LogAlertArgs)
     )
 }
 
-/// Decodes every AlertRecorded event from "Program data:" log lines.
-fn recorded_events(logs: &[String]) -> Vec<AlertRecorded> {
+/// `program_data` is a parameter so tests can pass another program's.
+fn rotate_ix(admin: &Pubkey, program_data: &Pubkey, registry: &Pubkey, new_authority: Pubkey) -> Instruction {
+    Instruction::new_with_bytes(
+        solwatch::id(),
+        &solwatch::instruction::RotateAuthority { new_authority }.data(),
+        solwatch::accounts::RotateAuthority {
+            admin: *admin,
+            program_data: *program_data,
+            registry: *registry,
+        }
+        .to_account_metas(None),
+    )
+}
+
+fn solwatch_rotate_ix(admin: &Pubkey, registry: &Pubkey, new_authority: Pubkey) -> Instruction {
+    rotate_ix(admin, &program_data_address(&solwatch::id()), registry, new_authority)
+}
+
+/// Decodes every event of type E from "Program data:" log lines.
+fn events<E: Event>(logs: &[String]) -> Vec<E> {
     logs.iter()
         .filter_map(|line| line.strip_prefix("Program data: "))
         .map(|b64| STANDARD.decode(b64).unwrap())
-        .filter(|data| data.starts_with(AlertRecorded::DISCRIMINATOR))
-        .map(|data| AlertRecorded::deserialize(&mut &data[AlertRecorded::DISCRIMINATOR.len()..]).unwrap())
+        .filter(|data| data.starts_with(E::DISCRIMINATOR))
+        .map(|data| E::deserialize(&mut &data[E::DISCRIMINATOR.len()..]).unwrap())
         .collect()
+}
+
+fn recorded_events(logs: &[String]) -> Vec<AlertRecorded> {
+    events(logs)
 }
 
 fn args(severity: u8, category: u8, seed: u8) -> LogAlertArgs {
@@ -301,4 +349,107 @@ fn record_alert_rejects_a_signer_that_does_not_own_the_registry() {
 
     let registry: Registry = env.read(&registry_pda(&agent.pubkey()));
     assert_eq!(registry.alert_count, 0);
+}
+
+#[test]
+fn rotate_authority_moves_the_registry_to_a_new_key() {
+    let mut env = Env::new();
+    let old = env.agent.insecure_clone();
+    let registry = registry_pda(&old.pubkey());
+    env.send(init_registry_ix(&old.pubkey()), &old).unwrap();
+    env.send(record_alert_ix(&old.pubkey(), &old.pubkey(), args(3, 4, 1)), &old).unwrap();
+
+    let admin = env.wallet();
+    env.set_upgrade_authority(&solwatch::id(), Some(admin.pubkey()));
+    let new = env.wallet();
+    let logs = env
+        .send_all(&[solwatch_rotate_ix(&admin.pubkey(), &registry, new.pubkey())], &admin)
+        .unwrap();
+
+    let rotated: Vec<AuthorityRotated> = events(&logs);
+    assert_eq!(rotated.len(), 1);
+    assert_eq!(rotated[0].registry, registry);
+    assert_eq!(rotated[0].old_authority, old.pubkey());
+    assert_eq!(rotated[0].new_authority, new.pubkey());
+
+    let state: Registry = env.read(&registry);
+    assert_eq!(state.authority, new.pubkey());
+    assert_eq!(state.alert_count, 1);
+    assert_eq!(state.critical_count, 1);
+
+    // The old key is locked out; the new one writes to the same registry,
+    // continuing the numbering. record_alert_ix targets registry_pda(old).
+    assert!(env.send(record_alert_ix(&old.pubkey(), &old.pubkey(), args(1, 0, 2)), &old).is_err());
+    let logs = env
+        .send_all(&[record_alert_ix(&new.pubkey(), &old.pubkey(), args(1, 0, 3))], &new)
+        .unwrap();
+    let recorded = recorded_events(&logs);
+    assert_eq!(recorded[0].registry, registry);
+    assert_eq!(recorded[0].index, 1);
+}
+
+#[test]
+fn rotate_authority_rejects_anyone_but_the_upgrade_authority() {
+    let mut env = Env::new();
+    let agent = env.agent.insecure_clone();
+    let registry = registry_pda(&agent.pubkey());
+    env.send(init_registry_ix(&agent.pubkey()), &agent).unwrap();
+    let admin = env.wallet();
+    env.set_upgrade_authority(&solwatch::id(), Some(admin.pubkey()));
+
+    // Neither the agent key itself nor a stranger can move the registry.
+    let intruder = env.wallet();
+    for signer in [&agent, &intruder] {
+        let ix = solwatch_rotate_ix(&signer.pubkey(), &registry, intruder.pubkey());
+        assert!(env.send(ix, signer).is_err());
+    }
+    let state: Registry = env.read(&registry);
+    assert_eq!(state.authority, agent.pubkey());
+}
+
+#[test]
+fn rotate_authority_rejects_another_programs_upgrade_authority() {
+    let mut env = Env::new();
+    let agent = env.agent.insecure_clone();
+    let registry = registry_pda(&agent.pubkey());
+    env.send(init_registry_ix(&agent.pubkey()), &agent).unwrap();
+    let admin = env.wallet();
+    env.set_upgrade_authority(&solwatch::id(), Some(admin.pubkey()));
+
+    // The intruder controls a program of their own and passes its ProgramData.
+    let intruder = env.wallet();
+    let other_program = Pubkey::new_unique();
+    env.svm.add_program(other_program, PROGRAM_SO).unwrap();
+    env.set_upgrade_authority(&other_program, Some(intruder.pubkey()));
+    let other_data = program_data_address(&other_program);
+
+    let ix = rotate_ix(&intruder.pubkey(), &other_data, &registry, intruder.pubkey());
+    assert!(env.send(ix, &intruder).is_err());
+
+    let state: Registry = env.read(&registry);
+    assert_eq!(state.authority, agent.pubkey());
+}
+
+#[test]
+fn rotate_authority_is_impossible_once_the_program_is_immutable() {
+    let mut env = Env::new();
+    let agent = env.agent.insecure_clone();
+    let registry = registry_pda(&agent.pubkey());
+    env.send(init_registry_ix(&agent.pubkey()), &agent).unwrap();
+    env.set_upgrade_authority(&solwatch::id(), None);
+
+    let anyone = env.wallet();
+    assert!(env.send(solwatch_rotate_ix(&anyone.pubkey(), &registry, anyone.pubkey()), &anyone).is_err());
+}
+
+#[test]
+fn rotate_authority_rejects_the_current_key() {
+    let mut env = Env::new();
+    let agent = env.agent.insecure_clone();
+    let registry = registry_pda(&agent.pubkey());
+    env.send(init_registry_ix(&agent.pubkey()), &agent).unwrap();
+    let admin = env.wallet();
+    env.set_upgrade_authority(&solwatch::id(), Some(admin.pubkey()));
+
+    assert!(env.send(solwatch_rotate_ix(&admin.pubkey(), &registry, agent.pubkey()), &admin).is_err());
 }

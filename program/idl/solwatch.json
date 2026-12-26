@@ -182,28 +182,11 @@
         },
         {
           "name": "registry",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  114,
-                  101,
-                  103,
-                  105,
-                  115,
-                  116,
-                  114,
-                  121
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "authority"
-              }
-            ]
-          }
+          "docs": [
+            "Checked by its stored authority, not by its seeds: after",
+            "`rotate_authority` the address still derives from the first agent key."
+          ],
+          "writable": true
         }
       ],
       "args": [
@@ -214,6 +197,46 @@
               "name": "LogAlertArgs"
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "rotate_authority",
+      "docs": [
+        "Replaces the agent key of a registry. Signed by the program upgrade",
+        "authority; existing proofs keep pointing at the same registry."
+      ],
+      "discriminator": [
+        248,
+        225,
+        151,
+        35,
+        28,
+        15,
+        85,
+        12
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "program_data",
+          "docs": [
+            "here); its header is read by hand in `upgrade_authority`."
+          ],
+          "address": "3SZVDmUR1PEMKw9t5TmYw6msdnEkbfZqwdthVfnyRjTS"
+        },
+        {
+          "name": "registry",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "new_authority",
+          "type": "pubkey"
         }
       ]
     }
@@ -272,6 +295,19 @@
         155,
         76
       ]
+    },
+    {
+      "name": "AuthorityRotated",
+      "discriminator": [
+        89,
+        124,
+        120,
+        223,
+        3,
+        19,
+        185,
+        230
+      ]
     }
   ],
   "errors": [
@@ -294,6 +330,16 @@
       "code": 6003,
       "name": "CounterOverflow",
       "msg": "Alert counter overflow"
+    },
+    {
+      "code": 6004,
+      "name": "NotUpgradeAuthority",
+      "msg": "Only the program upgrade authority can rotate a registry authority"
+    },
+    {
+      "code": 6005,
+      "name": "SameAuthority",
+      "msg": "The new authority is already the registry authority"
     }
   ],
   "types": [
@@ -490,6 +536,33 @@
       }
     },
     {
+      "name": "AuthorityRotated",
+      "docs": [
+        "Emitted by `rotate_authority`: the on-chain history of agent keys."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "registry",
+            "type": "pubkey"
+          },
+          {
+            "name": "old_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "rotated_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
       "name": "LogAlertArgs",
       "type": {
         "kind": "struct",
@@ -535,8 +608,9 @@
     {
       "name": "Registry",
       "docs": [
-        "One registry per agent wallet. Counts alerts so every alert gets a unique,",
-        "sequential PDA that anyone can enumerate."
+        "Created at [\"registry\", first agent key]. Counts alerts so every alert gets",
+        "a unique, sequential index. `authority` can later be rotated by the program",
+        "upgrade authority, so the address does not always match the current key."
       ],
       "type": {
         "kind": "struct",

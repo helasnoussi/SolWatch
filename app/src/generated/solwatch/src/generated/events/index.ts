@@ -8,3 +8,4 @@
 
 export * from "./alertLogged";
 export * from "./alertRecorded";
+export * from "./authorityRotated";
