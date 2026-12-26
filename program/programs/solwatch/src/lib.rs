@@ -32,4 +32,10 @@ pub mod solwatch {
     pub fn record_alert(ctx: Context<RecordAlert>, args: LogAlertArgs) -> Result<()> {
         instructions::record_alert::handle_record_alert(ctx, args)
     }
+
+    /// Replaces the agent key of a registry. Signed by the program upgrade
+    /// authority; existing proofs keep pointing at the same registry.
+    pub fn rotate_authority(ctx: Context<RotateAuthority>, new_authority: Pubkey) -> Result<()> {
+        instructions::rotate_authority::handle_rotate_authority(ctx, new_authority)
+    }
 }

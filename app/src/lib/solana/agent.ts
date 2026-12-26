@@ -4,13 +4,11 @@ import { solanaRpc } from "@solana/kit-plugin-rpc";
 import { signer } from "@solana/kit-plugin-signer";
 import {
   fetchMaybeRegistry,
-  findRegistryPda,
-  getInitRegistryInstructionAsync,
-  getRecordAlertInstructionAsync,
+  getRecordAlertInstruction,
   solwatchProgram,
 } from "@/generated/solwatch/src/generated";
 import { CATEGORIES, type Category } from "@/lib/categories";
-import { rpcSubscriptionsUrl, rpcUrl } from "./program";
+import { AGENT_REGISTRY, rpcSubscriptionsUrl, rpcUrl } from "./program";
 import { withProofRetries } from "./retry";
 
 let agentSigner: Promise<KeyPairSigner> | undefined;
@@ -48,8 +46,11 @@ type AlertInput = {
 
 /**
  * Emits the alert hashes in an AlertRecorded event; the transaction signature
- * is the proof. Creates the agent's registry in the same transaction the
- * first time. Transient send failures are retried (see retry.ts).
+ * is the proof. Always writes to AGENT_REGISTRY, never to a registry derived
+ * from the current key: after a key rotation that one would not be official,
+ * and its proofs would silently fail verification. The program rejects the
+ * call (Unauthorized) if the key is not the registry's authority. Transient
+ * send failures are retried (see retry.ts).
  */
 export function logAlertOnchain(input: AlertInput): Promise<OnchainProof> {
   return withProofRetries(() => logAlertOnce(input));
@@ -57,36 +58,28 @@ export function logAlertOnchain(input: AlertInput): Promise<OnchainProof> {
 
 async function logAlertOnce(input: AlertInput): Promise<OnchainProof> {
   const client = await getAgentClient();
-  const authority = client.identity;
-  const [registry] = await findRegistryPda({ authority: authority.address });
-  const existing = await fetchMaybeRegistry(client.rpc, registry);
+  const instruction = getRecordAlertInstruction({
+    authority: client.identity,
+    registry: AGENT_REGISTRY,
+    args: {
+      urlHash: input.urlHash,
+      contentHash: input.contentHash,
+      summaryHash: input.summaryHash,
+      severity: input.severity,
+      category: CATEGORIES.indexOf(input.category),
+    },
+  });
 
-  const instructions = [];
-  if (!existing.exists) instructions.push(await getInitRegistryInstructionAsync({ authority }));
-  instructions.push(
-    await getRecordAlertInstructionAsync({
-      authority,
-      args: {
-        urlHash: input.urlHash,
-        contentHash: input.contentHash,
-        summaryHash: input.summaryHash,
-        severity: input.severity,
-        category: CATEGORIES.indexOf(input.category),
-      },
-    }),
-  );
-
-  const result = await client.sendTransaction(instructions);
+  const result = await client.sendTransaction([instruction]);
   return { signature: String(result.context.signature) };
 }
 
 /** On-chain counters of the agent registry, for the dashboard. */
 export async function getRegistryStats() {
   const client = await getAgentClient();
-  const [registry] = await findRegistryPda({ authority: client.identity.address });
-  const account = await fetchMaybeRegistry(client.rpc, registry);
+  const account = await fetchMaybeRegistry(client.rpc, AGENT_REGISTRY);
   return {
-    registry,
+    registry: AGENT_REGISTRY,
     agent: client.identity.address,
     alertCount: account.exists ? Number(account.data.alertCount) : 0,
     criticalCount: account.exists ? Number(account.data.criticalCount) : 0,

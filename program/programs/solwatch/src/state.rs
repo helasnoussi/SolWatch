@@ -1,7 +1,8 @@
 use anchor_lang::prelude::*;
 
-/// One registry per agent wallet. Counts alerts so every alert gets a unique,
-/// sequential PDA that anyone can enumerate.
+/// Created at ["registry", first agent key]. Counts alerts so every alert gets
+/// a unique, sequential index. `authority` can later be rotated by the program
+/// upgrade authority, so the address does not always match the current key.
 #[account]
 #[derive(InitSpace)]
 pub struct Registry {
@@ -62,6 +63,15 @@ pub struct AlertRecorded {
     pub severity: u8,
     pub category: u8,
     pub logged_at: i64,
+}
+
+/// Emitted by `rotate_authority`: the on-chain history of agent keys.
+#[event]
+pub struct AuthorityRotated {
+    pub registry: Pubkey,
+    pub old_authority: Pubkey,
+    pub new_authority: Pubkey,
+    pub rotated_at: i64,
 }
 
 /// Emitted by the legacy `log_alert`.

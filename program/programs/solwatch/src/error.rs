@@ -10,4 +10,8 @@ pub enum SolWatchError {
     InvalidCategory,
     #[msg("Alert counter overflow")]
     CounterOverflow,
+    #[msg("Only the program upgrade authority can rotate a registry authority")]
+    NotUpgradeAuthority,
+    #[msg("The new authority is already the registry authority")]
+    SameAuthority,
 }

@@ -45,16 +45,20 @@ import {
 import {
   getInitRegistryInstructionAsync,
   getLogAlertInstructionAsync,
-  getRecordAlertInstructionAsync,
+  getRecordAlertInstruction,
+  getRotateAuthorityInstruction,
   parseInitRegistryInstruction,
   parseLogAlertInstruction,
   parseRecordAlertInstruction,
+  parseRotateAuthorityInstruction,
   type InitRegistryAsyncInput,
   type LogAlertAsyncInput,
   type ParsedInitRegistryInstruction,
   type ParsedLogAlertInstruction,
   type ParsedRecordAlertInstruction,
-  type RecordAlertAsyncInput,
+  type ParsedRotateAuthorityInstruction,
+  type RecordAlertInput,
+  type RotateAuthorityInput,
 } from "../instructions";
 import { findRegistryPda } from "../pdas";
 
@@ -101,6 +105,7 @@ export function identifySolwatchAccount(
 export enum SolwatchEvent {
   AlertLogged,
   AlertRecorded,
+  AuthorityRotated,
 }
 
 export function identifySolwatchEvent(
@@ -129,6 +134,17 @@ export function identifySolwatchEvent(
   ) {
     return SolwatchEvent.AlertRecorded;
   }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([89, 124, 120, 223, 3, 19, 185, 230]),
+      ),
+      0,
+    )
+  ) {
+    return SolwatchEvent.AuthorityRotated;
+  }
   throw new Error(
     "The provided event could not be identified as a solwatch event.",
   );
@@ -138,6 +154,7 @@ export enum SolwatchInstruction {
   InitRegistry,
   LogAlert,
   RecordAlert,
+  RotateAuthority,
 }
 
 export function identifySolwatchInstruction(
@@ -177,6 +194,17 @@ export function identifySolwatchInstruction(
   ) {
     return SolwatchInstruction.RecordAlert;
   }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([248, 225, 151, 35, 28, 15, 85, 12]),
+      ),
+      0,
+    )
+  ) {
+    return SolwatchInstruction.RotateAuthority;
+  }
   throw new SolanaError(
     SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_INSTRUCTION,
     { instructionData: data, programName: "solwatch" },
@@ -194,7 +222,10 @@ export type ParsedSolwatchInstruction<
     } & ParsedLogAlertInstruction<TProgram>)
   | ({
       instructionType: SolwatchInstruction.RecordAlert;
-    } & ParsedRecordAlertInstruction<TProgram>);
+    } & ParsedRecordAlertInstruction<TProgram>)
+  | ({
+      instructionType: SolwatchInstruction.RotateAuthority;
+    } & ParsedRotateAuthorityInstruction<TProgram>);
 
 export function parseSolwatchInstruction<TProgram extends string>(
   instruction: Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array>,
@@ -220,6 +251,13 @@ export function parseSolwatchInstruction<TProgram extends string>(
       return {
         instructionType: SolwatchInstruction.RecordAlert,
         ...parseRecordAlertInstruction(instruction),
+      };
+    }
+    case SolwatchInstruction.RotateAuthority: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: SolwatchInstruction.RotateAuthority,
+        ...parseRotateAuthorityInstruction(instruction),
       };
     }
     default:
@@ -258,9 +296,13 @@ export type SolwatchPluginInstructions = {
   ) => ReturnType<typeof getLogAlertInstructionAsync> &
     SelfPlanAndSendFunctions;
   recordAlert: (
-    input: RecordAlertAsyncInput,
+    input: RecordAlertInput,
     config?: { programAddress?: Address | HasAddress },
-  ) => ReturnType<typeof getRecordAlertInstructionAsync> &
+  ) => ReturnType<typeof getRecordAlertInstruction> & SelfPlanAndSendFunctions;
+  rotateAuthority: (
+    input: RotateAuthorityInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getRotateAuthorityInstruction> &
     SelfPlanAndSendFunctions;
 };
 
@@ -304,7 +346,15 @@ export function solwatchProgram(
           recordAlert: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
-              getRecordAlertInstructionAsync(input, {
+              getRecordAlertInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          rotateAuthority: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getRotateAuthorityInstruction(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),

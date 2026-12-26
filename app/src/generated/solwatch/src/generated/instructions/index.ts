@@ -9,3 +9,4 @@
 export * from "./initRegistry";
 export * from "./logAlert";
 export * from "./recordAlert";
+export * from "./rotateAuthority";

@@ -23,11 +23,17 @@ export const SOLWATCH_ERROR__INVALID_SEVERITY = 0x1771; // 6001
 export const SOLWATCH_ERROR__INVALID_CATEGORY = 0x1772; // 6002
 /** CounterOverflow: Alert counter overflow */
 export const SOLWATCH_ERROR__COUNTER_OVERFLOW = 0x1773; // 6003
+/** NotUpgradeAuthority: Only the program upgrade authority can rotate a registry authority */
+export const SOLWATCH_ERROR__NOT_UPGRADE_AUTHORITY = 0x1774; // 6004
+/** SameAuthority: The new authority is already the registry authority */
+export const SOLWATCH_ERROR__SAME_AUTHORITY = 0x1775; // 6005
 
 export type SolwatchError =
   | typeof SOLWATCH_ERROR__COUNTER_OVERFLOW
   | typeof SOLWATCH_ERROR__INVALID_CATEGORY
   | typeof SOLWATCH_ERROR__INVALID_SEVERITY
+  | typeof SOLWATCH_ERROR__NOT_UPGRADE_AUTHORITY
+  | typeof SOLWATCH_ERROR__SAME_AUTHORITY
   | typeof SOLWATCH_ERROR__UNAUTHORIZED;
 
 let solwatchErrorMessages: Record<SolwatchError, string> | undefined;
@@ -36,6 +42,8 @@ if (process.env["NODE_ENV"] !== "production") {
     [SOLWATCH_ERROR__COUNTER_OVERFLOW]: `Alert counter overflow`,
     [SOLWATCH_ERROR__INVALID_CATEGORY]: `Unknown alert category`,
     [SOLWATCH_ERROR__INVALID_SEVERITY]: `Severity must be between 1 and 3`,
+    [SOLWATCH_ERROR__NOT_UPGRADE_AUTHORITY]: `Only the program upgrade authority can rotate a registry authority`,
+    [SOLWATCH_ERROR__SAME_AUTHORITY]: `The new authority is already the registry authority`,
     [SOLWATCH_ERROR__UNAUTHORIZED]: `Only the registry authority can log alerts`,
   };
 }

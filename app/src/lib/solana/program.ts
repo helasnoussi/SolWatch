@@ -13,15 +13,20 @@ export { SOLWATCH_PROGRAM_ADDRESS };
 export const CLUSTER = "devnet";
 
 /**
- * Registries whose alerts SolWatch vouches for: the PDA of each agent wallet
- * that ever signed proofs (["registry", agent]). Anyone can create a registry
- * in the program, so a proof only counts if it was written to one of these.
- * When the agent key is rotated, append the new registry and keep the old one.
+ * The registry the agent records alerts in. Its address derives from the first
+ * agent key (["registry", B7ZD…]) and never changes: rotating the agent key
+ * (rotate_authority, signed by the program upgrade authority) only updates the
+ * authority stored inside it, so SOLANA_AGENT_SECRET_KEY can be replaced
+ * without touching this address or any existing proof.
  */
-export const OFFICIAL_REGISTRIES: readonly Address[] = [
-  // Agent B7ZDvZfrBsX4iMt7fzVYjESie2zd6VB21iG8ohTAwo8K, devnet
-  "8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7" as Address,
-];
+export const AGENT_REGISTRY =
+  "8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7" as Address;
+
+/**
+ * Registries whose alerts SolWatch vouches for. Anyone can create a registry
+ * in the program, so a proof only counts if it was written to one of these.
+ */
+export const OFFICIAL_REGISTRIES: readonly Address[] = [AGENT_REGISTRY];
 
 export const isOfficialRegistry = (registry: string) =>
   OFFICIAL_REGISTRIES.includes(registry as Address);

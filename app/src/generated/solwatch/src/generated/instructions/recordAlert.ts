@@ -32,14 +32,12 @@ import {
 } from "@solana/kit";
 import {
   getAccountMetaFactory,
-  getAddressFromResolvedInstructionAccount,
   type InstructionAccountInput,
   type InstructionAccountInputAddress,
   type InstructionSignerInput,
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
-import { findRegistryPda } from "../pdas";
 import { SOLWATCH_PROGRAM_ADDRESS } from "../programs";
 import {
   getLogAlertArgsDecoder,
@@ -112,109 +110,15 @@ export function getRecordAlertInstructionDataCodec(): FixedSizeCodec<
   );
 }
 
-export type RecordAlertAsyncInput<
-  TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
-  TAccountRegistry extends InstructionAccountInput = InstructionAccountInput,
-> = {
-  authority: TAccountAuthority;
-  registry?: TAccountRegistry;
-  args: RecordAlertInstructionDataArgs["args"];
-};
-
-export async function getRecordAlertInstructionAsync<
-  TAccountAuthority extends InstructionSignerInput,
-  TAccountRegistry extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof SOLWATCH_PROGRAM_ADDRESS,
->(
-  input: RecordAlertAsyncInput<TAccountAuthority, TAccountRegistry>,
-  config?: {
-    programAddress?: TProgramAddress | { readonly address: TProgramAddress };
-  },
-): Promise<
-  RecordAlertInstruction<
-    TProgramAddress,
-    ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
-    >,
-    ResolvedInstructionAccountMeta<
-      TAccountRegistry,
-      InstructionAccountInputAddress<TAccountRegistry>
-    >
-  >
-> {
-  // Program address.
-  const programAddressInput =
-    config?.programAddress ?? SOLWATCH_PROGRAM_ADDRESS;
-  const programAddress =
-    typeof programAddressInput === "string"
-      ? programAddressInput
-      : programAddressInput.address;
-
-  // Account meta helper.
-  const getAccountMeta = getAccountMetaFactory(programAddress, "programId");
-
-  // Original accounts.
-  const originalAccounts = {
-    authority: {
-      value: input.authority ?? null,
-      isSigner: true,
-      isWritable: false,
-    },
-    registry: {
-      value: input.registry ?? null,
-      isSigner: false,
-      isWritable: true,
-    },
-  };
-  const accounts = originalAccounts as Record<
-    keyof typeof originalAccounts,
-    ResolvedInstructionAccount
-  >;
-
-  // Original args.
-  const args = { ...input };
-
-  // Resolve default values.
-  if (!accounts.registry.value) {
-    accounts.registry.value = await findRegistryPda(
-      {
-        authority: getAddressFromResolvedInstructionAccount(
-          "authority",
-          accounts.authority.value,
-        ),
-      },
-      { programAddress },
-    );
-  }
-
-  return Object.freeze({
-    accounts: [
-      getAccountMeta("authority", accounts.authority),
-      getAccountMeta("registry", accounts.registry),
-    ],
-    data: getRecordAlertInstructionDataEncoder().encode(
-      args as RecordAlertInstructionDataArgs,
-    ),
-    programAddress,
-  } as RecordAlertInstruction<
-    TProgramAddress,
-    ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
-    >,
-    ResolvedInstructionAccountMeta<
-      TAccountRegistry,
-      InstructionAccountInputAddress<TAccountRegistry>
-    >
-  >);
-}
-
 export type RecordAlertInput<
   TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
   TAccountRegistry extends InstructionAccountInput = InstructionAccountInput,
 > = {
   authority: TAccountAuthority;
+  /**
+   * Checked by its stored authority, not by its seeds: after
+   * `rotate_authority` the address still derives from the first agent key.
+   */
   registry: TAccountRegistry;
   args: RecordAlertInstructionDataArgs["args"];
 };
@@ -300,6 +204,10 @@ export type ParsedRecordAlertInstruction<
   programAddress: Address<TProgram>;
   accounts: {
     authority: TAccountMetas[0];
+    /**
+     * Checked by its stored authority, not by its seeds: after
+     * `rotate_authority` the address still derives from the first agent key.
+     */
     registry: TAccountMetas[1];
   };
   data: RecordAlertInstructionData;

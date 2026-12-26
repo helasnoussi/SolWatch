@@ -1,17 +1,14 @@
 use anchor_lang::prelude::*;
 
-use crate::{error::SolWatchError, AlertRecorded, LogAlertArgs, Registry, REGISTRY_SEED};
+use crate::{error::SolWatchError, AlertRecorded, LogAlertArgs, Registry};
 
 #[derive(Accounts)]
 pub struct RecordAlert<'info> {
     pub authority: Signer<'info>,
 
-    #[account(
-        mut,
-        seeds = [REGISTRY_SEED, authority.key().as_ref()],
-        bump = registry.bump,
-        has_one = authority @ SolWatchError::Unauthorized,
-    )]
+    /// Checked by its stored authority, not by its seeds: after
+    /// `rotate_authority` the address still derives from the first agent key.
+    #[account(mut, has_one = authority @ SolWatchError::Unauthorized)]
     pub registry: Account<'info, Registry>,
 }
 
