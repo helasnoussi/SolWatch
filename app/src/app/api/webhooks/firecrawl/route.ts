@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
 
   const { data: watches } = await createSupabaseAdmin()
     .from("watches")
-    .select("id, user_id, url, label, last_content_hash")
+    .select("id, user_id, url, label, last_content_hash, last_status")
     .eq("firecrawl_monitor_id", monitorId)
     .eq("active", true);
   if (!watches?.length) return NextResponse.json({ ok: true, ignored: true });

@@ -24,7 +24,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/watches/[i
   // RLS only returns the row if it belongs to this user.
   const { data: watch } = await supabase
     .from("watches")
-    .select("id, user_id, url, label, last_content_hash, last_checked_at")
+    .select("id, user_id, url, label, last_content_hash, last_checked_at, last_status")
     .eq("id", id)
     .maybeSingle();
   if (!watch) return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -45,7 +45,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/watches/[i
   // Admin read: the other watchers' rows are not visible to this user.
   const { data: others } = await createSupabaseAdmin()
     .from("watches")
-    .select("id, user_id, url, label, last_content_hash, last_checked_at")
+    .select("id, user_id, url, label, last_content_hash, last_checked_at, last_status")
     .eq("url", watch.url)
     .eq("active", true)
     .neq("id", watch.id);

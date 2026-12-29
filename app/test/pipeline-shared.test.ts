@@ -40,7 +40,7 @@ const { sha256, toHex } = await import("@/lib/hash");
 
 const URL = "https://solana.com/news";
 const OLD = "old-snapshot";
-const w = (id: string, over: Partial<{ last_content_hash: string | null; label: string }> = {}) => ({
+const w = (id: string, over: Partial<{ last_content_hash: string | null; label: string; last_status: string }> = {}) => ({
   id,
   user_id: `u-${id}`,
   url: URL,
@@ -110,6 +110,23 @@ describe("one analysis per URL", () => {
     expect(results.get("same")).toEqual({ status: "unchanged" });
     expect(results.get("behind")?.status).toBe("alert");
     expect(inserted.map((r) => r.watch_id)).toEqual(["behind"]);
+  });
+
+  it("keeps the verdict of a monitor alert when the next check stores a fresh snapshot", async () => {
+    const results = await checkUrl([
+      w("skipped", { last_content_hash: null, last_status: "older post" }),
+      w("new", { last_content_hash: null }),
+      w("failed", { last_content_hash: null, last_status: "live analysis paused" }),
+    ]);
+
+    for (const id of ["skipped", "new", "failed"]) expect(results.get(id)).toEqual({ status: "baseline" });
+    expect(analyzeChange).not.toHaveBeenCalled();
+    const kept = watchUpdates.find((u) => u.ids.includes("skipped"));
+    expect(kept?.ids).toEqual(["skipped"]);
+    expect(kept?.row).toEqual({ last_content_hash: toHex(sha256("new page")) });
+    const fresh = watchUpdates.find((u) => u.ids.includes("new"));
+    expect(fresh?.ids).toEqual(["new", "failed"]);
+    expect(fresh?.row.last_status).toBe("baseline");
   });
 
   it("does nothing more when Firecrawl saw no change, and catches up stale snapshots", async () => {
