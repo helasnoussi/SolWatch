@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/monitors", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({}));
 
-const { planMissingMonitors, planMonitorAssignments, planMonitorCleanup } = await import("@/lib/shared-monitors");
+const { needsMonitor, planMissingMonitors, planMonitorAssignments, planMonitorCleanup } = await import(
+  "@/lib/shared-monitors"
+);
 const { groupByUrl } = await import("@/lib/watch-groups");
 
 const A = "https://solana.com/news";
@@ -144,5 +146,29 @@ describe("sources moved to an API reading", () => {
     );
     expect(plan.remove).toEqual(["forum-monitor"]);
     expect(planMonitorAssignments([{ id: "w1", url: forum, active: true, firecrawl_monitor_id: "m" }])).toEqual([]);
+  });
+});
+
+describe("Vercel preview pages", () => {
+  const PREVIEW = "https://sol-watch-git-csp-nonce-sol-watch.vercel.app/demo";
+  const HASHED = "https://sol-watch-8f3k2ab9x-sol-watch.vercel.app/demo";
+
+  it("never need a monitor, unlike production and other sites", () => {
+    expect(needsMonitor(PREVIEW)).toBe(false);
+    expect(needsMonitor(HASHED)).toBe(false);
+    expect(needsMonitor("https://sol-watch-phi.vercel.app/demo")).toBe(true);
+    expect(needsMonitor("https://other-blog.vercel.app/posts")).toBe(true);
+    expect(needsMonitor(A)).toBe(true);
+    expect(needsMonitor("https://status.solana.com")).toBe(false);
+  });
+
+  it("get no new monitor and lose the one they have", () => {
+    expect(planMissingMonitors([{ id: "w1", url: PREVIEW, active: true, firecrawl_monitor_id: null }], 0, 25)).toEqual([]);
+    const plan = planMonitorCleanup(
+      [{ id: "preview-monitor", status: "active", createdAt: OLD }],
+      [{ id: "w1", url: PREVIEW, active: true, firecrawl_monitor_id: "preview-monitor" }],
+      NOW,
+    );
+    expect(plan.remove).toEqual(["preview-monitor"]);
   });
 });

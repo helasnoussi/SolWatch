@@ -11,8 +11,17 @@ import {
 } from "./monitors";
 import { isApiSource } from "./api-sources";
 import { runPaced } from "./paced";
+import { isPreviewDeployment } from "./site";
 import { createSupabaseAdmin } from "./supabase/admin";
 import { groupByUrl } from "./watch-groups";
+
+/**
+ * Pages a Firecrawl Monitor may watch. Not API sources (read for free by
+ * /api/status-check) nor our own Vercel previews: a guest opening a preview
+ * dashboard gets that preview's demo page, which sits behind Vercel
+ * authentication, so its monitor would spend credits on a login redirect.
+ */
+export const needsMonitor = (url: string) => !isApiSource(url) && !isPreviewDeployment(url);
 
 // One Firecrawl Monitor per URL, shared by every watch of that URL: a page is
 // scraped once per schedule however many users watch it. The monitor id is
@@ -32,8 +41,7 @@ const RECONCILE_BUDGET_MS = 130_000;
  * the daily cron).
  */
 export async function attachMonitor(watch: { id: string; url: string }, appUrl: string) {
-  // Read through a free API by /api/status-check, never scraped.
-  if (isApiSource(watch.url)) return;
+  if (!needsMonitor(watch.url)) return;
   try {
     const admin = createSupabaseAdmin();
     const { data: rows } = await admin
@@ -86,7 +94,7 @@ export function planMonitorAssignments(watches: MonitorWatch[]) {
   const assign: { monitorId: string; watchIds: string[] }[] = [];
   for (const group of groupByUrl(watches)) {
     const ids = [...new Set(group.flatMap((w) => (w.firecrawl_monitor_id ? [w.firecrawl_monitor_id] : [])))];
-    if (ids.length === 0 || isApiSource(group[0].url)) continue;
+    if (ids.length === 0 || !needsMonitor(group[0].url)) continue;
     const keep = group.find((w) => w.active && w.firecrawl_monitor_id)?.firecrawl_monitor_id ?? ids[0];
     const watchIds = group.filter((w) => w.firecrawl_monitor_id !== keep).map((w) => w.id);
     if (watchIds.length) assign.push({ monitorId: keep, watchIds });
@@ -96,14 +104,14 @@ export function planMonitorAssignments(watches: MonitorWatch[]) {
 
 /**
  * Pure: URLs someone actively watches that have no monitor yet (added before
- * monitors existed, or the creation failed), within the monitor cap. Sources
- * read through an API never get one.
+ * monitors existed, or the creation failed), within the monitor cap. Pages
+ * that need no monitor (see needsMonitor) never get one.
  */
 export function planMissingMonitors(watches: MonitorWatch[], liveMonitors: number, max: number): string[] {
   const missing = groupByUrl(watches)
     .filter((group) => group.some((w) => w.active) && group.every((w) => !w.firecrawl_monitor_id))
     .map((group) => group[0].url)
-    .filter((url) => !isApiSource(url));
+    .filter(needsMonitor);
   return missing.slice(0, Math.max(0, max - liveMonitors));
 }
 
@@ -118,7 +126,7 @@ const GRACE_MS = 10 * 60_000;
  * Pure: Firecrawl calls that make the live monitors match the watches.
  * `monitors` are SolWatch's monitors as listed by Firecrawl; `watches` are
  * every watch after the assignments above. A monitor no watch points at (or
- * only watches of a source now read through an API) is deleted; a referenced
+ * only watches of pages that need none, see needsMonitor) is deleted; a referenced
  * one runs iff one of its watches is active, and is moved to `schedule` (when
  * given) if it was created with another one.
  */
@@ -128,8 +136,8 @@ export function planMonitorCleanup(monitors: ListedMonitor[], watches: MonitorWa
   const reschedule: string[] = [];
   for (const m of monitors) {
     if (m.status === "deleted") continue;
-    // A source now read through an API no longer needs its monitor.
-    const users = watches.filter((w) => w.firecrawl_monitor_id === m.id && !isApiSource(w.url));
+    // A source now read through an API, or a preview page, needs no monitor.
+    const users = watches.filter((w) => w.firecrawl_monitor_id === m.id && needsMonitor(w.url));
     if (users.length === 0) {
       if (now - Date.parse(m.createdAt) > GRACE_MS) remove.push(m.id);
       continue;
@@ -187,7 +195,7 @@ export async function reconcileMonitors(appUrl = productionUrl()) {
         deleteWatchMonitor(id).then(
           async () => {
             deleted++;
-            // Watches of a source moved to an API reading still point at it.
+            // Watches of a page that needs no monitor still point at it.
             await admin.from("watches").update({ firecrawl_monitor_id: null }).eq("firecrawl_monitor_id", id);
           },
           (e: unknown) => failures.push(`delete ${id}: ${String(e)}`.slice(0, 200)),
