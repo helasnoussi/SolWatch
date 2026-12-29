@@ -21,6 +21,7 @@ export type Watch = {
   label: string;
   last_content_hash: string | null;
   last_checked_at?: string | null;
+  last_status?: string | null;
 };
 
 export type CheckResult =
@@ -45,6 +46,12 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e)
 export const PAUSED_STATUS = "live analysis paused";
 /** Watch status when the change only brought back an item published long ago. */
 export const OLDER_POST_STATUS = "older post";
+
+/**
+ * Verdicts that leave the snapshot empty only after a Firecrawl Monitor alert
+ * (a manual or scheduled check stores the page with them).
+ */
+const MONITOR_VERDICTS = new Set(["alert", "insignificant", OLDER_POST_STATUS]);
 
 /** A provider call (Firecrawl, Claude) failed: the check is paused, not broken. */
 class ProviderUnavailable extends Error {}
@@ -150,7 +157,22 @@ export async function checkUrl(
       (w) => w.last_content_hash && (w.last_content_hash === contentHash || page.changeStatus === "same"),
     );
     changed = watches.filter((w) => !baseline.includes(w) && !unchanged.includes(w));
-    if (baseline.length) await mark(baseline, { status: "baseline" }, "baseline", contentHash);
+    // A snapshot emptied after a monitor alert: store the page, but keep the
+    // verdict on that change and its time, or this check would erase what the
+    // agent decided (was a change missed, or rightly skipped?).
+    const afterVerdict = baseline.filter((w) => w.last_status && MONITOR_VERDICTS.has(w.last_status));
+    const fresh = baseline.filter((w) => !afterVerdict.includes(w));
+    if (fresh.length) await mark(fresh, { status: "baseline" }, "baseline", contentHash);
+    if (afterVerdict.length) {
+      for (const w of afterVerdict) results.set(w.id, { status: "baseline" });
+      await db
+        .from("watches")
+        .update({ last_content_hash: contentHash })
+        .in(
+          "id",
+          afterVerdict.map((w) => w.id),
+        );
+    }
     if (unchanged.length) await mark(unchanged, { status: "unchanged" }, "unchanged", contentHash);
   }
   if (changed.length === 0) {
