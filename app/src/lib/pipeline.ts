@@ -10,6 +10,7 @@ import { LANGUAGES, isLanguageCode, type LanguageCode } from "./languages";
 import { isOfficialSource } from "./public-alerts";
 import { OFFICIAL_SOURCES } from "./suggested-sources";
 import { createSupabaseAdmin } from "./supabase/admin";
+import { recentAlertsFor, type RecentAlert } from "./recent-alerts";
 import { postToChannel } from "./telegram-channel";
 import { notifyWatchers } from "./telegram-personal";
 import { isApiSource, readApiSource } from "./api-sources";
@@ -46,12 +47,26 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e)
 export const PAUSED_STATUS = "live analysis paused";
 /** Watch status when the change only brought back an item published long ago. */
 export const OLDER_POST_STATUS = "older post";
+/** Watch status when the change is about an item SolWatch already reported. */
+export const ALREADY_REPORTED_STATUS = "already reported";
+
+/**
+ * Pure: why a verdict gives no alert, or null when it does. An item already
+ * reported, or published long ago and shown again (page reordered, a
+ * redesign, checks paused), is not news: no alert, no proof, no post.
+ */
+export function skipStatus(verdict: Verdict, now = new Date().toISOString()): string | null {
+  if (verdict.already_reported) return ALREADY_REPORTED_STATUS;
+  if (!verdict.is_significant) return "insignificant";
+  if (isOlderPost(publicationDate(verdict.published_on), now)) return OLDER_POST_STATUS;
+  return null;
+}
 
 /**
  * Verdicts that leave the snapshot empty only after a Firecrawl Monitor alert
  * (a manual or scheduled check stores the page with them).
  */
-const MONITOR_VERDICTS = new Set(["alert", "insignificant", OLDER_POST_STATUS]);
+const MONITOR_VERDICTS = new Set(["alert", "insignificant", OLDER_POST_STATUS, ALREADY_REPORTED_STATUS]);
 
 /** A provider call (Firecrawl, Claude) failed: the check is paused, not broken. */
 class ProviderUnavailable extends Error {}
@@ -198,28 +213,46 @@ export async function checkUrl(
     byLanguage.set(code, [...(byLanguage.get(code) ?? []), w]);
   }
 
+  // One decision per change. The lead language (English when someone reads
+  // it) decides whether to alert, how severe and which date; the other
+  // languages only write their own title and summary. Separate verdicts could
+  // disagree: on Dec 29 the same diff alerted French readers but not English ones.
+  const languages = [...byLanguage.keys()].sort((a, b) => Number(b === "en") - Number(a === "en"));
+  const lead = languages[0];
+  const analyse = (language: LanguageCode, recentAlerts?: RecentAlert[]) =>
+    provider("claude", () =>
+      analyzeChange({
+        url,
+        label: publicLabel(url),
+        diff: page.diff,
+        markdown: page.markdown,
+        language: LANGUAGES[language],
+        recentAlerts,
+      }),
+    );
+  let decision: Verdict;
+  try {
+    decision = await analyse(lead, await recentAlertsFor(url));
+  } catch (e) {
+    await fail(changed, e);
+    return results;
+  }
+  const skipped = skipStatus(decision);
+  if (skipped) {
+    await mark(changed, { status: "insignificant" }, skipped, nextSnapshot);
+    await page.commit?.();
+    return results;
+  }
+
   let failed = false;
   const written = new Map<LanguageCode, { title: string; summary: string }>();
-  for (const [language, group] of byLanguage) {
+  for (const language of languages) {
+    const group = byLanguage.get(language)!;
     try {
-      const verdict = await provider("claude", () =>
-        analyzeChange({
-          url,
-          label: publicLabel(url),
-          diff: page.diff,
-          markdown: page.markdown,
-          language: LANGUAGES[language],
-        }),
-      );
-      if (!verdict.is_significant) {
-        await mark(group, { status: "insignificant" }, "insignificant", nextSnapshot);
-        continue;
-      }
-      // An item published long ago that shows up again (page reordered, a
-      // redesign, checks paused) is not news: no alert, no proof, no post.
-      if (isOlderPost(publicationDate(verdict.published_on), new Date().toISOString())) {
-        await mark(group, { status: "insignificant" }, OLDER_POST_STATUS, nextSnapshot);
-        continue;
+      let verdict = decision;
+      if (language !== lead) {
+        const { title, summary } = await analyse(language);
+        verdict = { ...decision, title, summary };
       }
       const { alert, proof, publishedOn, detectedAt } = await saveAlerts(group, verdict, {
         url,

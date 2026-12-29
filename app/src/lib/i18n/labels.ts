@@ -29,6 +29,7 @@ const STATUS_KEYS: Record<string, DashboardTextKey> = {
   unchanged: "statusUnchanged",
   insignificant: "statusInsignificant",
   "older post": "statusOlderPost",
+  "already reported": "statusAlreadyReported",
   error: "statusError",
 };
 

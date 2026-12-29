@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod/v4";
 import { CATEGORIES } from "./categories";
+import type { RecentAlert } from "./recent-alerts";
 
 let client: Anthropic | undefined;
 
@@ -10,6 +11,11 @@ export const VerdictSchema = z.object({
   is_significant: z
     .boolean()
     .describe("True only if a Solana user or investor would want to be told about this change."),
+  already_reported: z
+    .boolean()
+    .describe(
+      "True when the main item of this change is one already listed in <already_reported> (same announcement, whatever the language or wording). is_significant must then be false.",
+    ),
   title: z.string().describe("Headline of at most 80 characters, in the requested language."),
   summary: z
     .string()
@@ -38,6 +44,8 @@ Severity, be conservative:
 - 1 info: minor but relevant (roadmaps, recaps, community calls, docs updates).
 When several changes appear in one diff, rate the alert by the most severe one.
 
+You may also receive <already_reported>: alerts already sent about this page lately, in any language. If the main item of the change is one of them (the same announcement brought back by a reordered page, or another edit around it), set already_reported and leave is_significant false. A different item, even on the same topic, is new.
+
 Today is {TODAY}. A page can show an item as new to us even though it was published long ago (after a redesign, or when checks were paused). When the change shows several items, report the most recently published one and set published_on to the date the page gives for it. If that date is more than 7 days before today, say so in the first sentence of the summary, with the date (for example: "This post dates from October 1."), and never call it new or recent.
 
 Write the title and the summary in {LANGUAGE}. The summary will be converted to speech: use plain spoken sentences, spell out symbols, keep it under 60 words. Keep protocol and token names as they are.
@@ -52,6 +60,8 @@ export async function analyzeChange(input: {
   markdown: string;
   /** Language the title and summary must be written in, e.g. "French". */
   language: string;
+  /** Items already reported for this page lately (see recent-alerts.ts). */
+  recentAlerts?: RecentAlert[];
 }): Promise<Verdict> {
   client ??= new Anthropic();
   const language = input.language;
@@ -68,7 +78,7 @@ export async function analyzeChange(input: {
     messages: [
       {
         role: "user",
-        content: `Watched page: ${input.label} (${input.url})\n\n${change}`,
+        content: `Watched page: ${input.label} (${input.url})\n\n${alreadyReported(input.recentAlerts)}${change}`,
       },
     ],
   });
@@ -77,4 +87,11 @@ export async function analyzeChange(input: {
     throw new Error(`Claude returned no verdict (stop_reason: ${response.stop_reason})`);
   }
   return response.parsed_output;
+}
+
+/** The <already_reported> block, empty when nothing was reported lately. */
+export function alreadyReported(recent: RecentAlert[] | undefined): string {
+  if (!recent?.length) return "";
+  const lines = recent.map((a) => `- ${a.title}${a.published_on ? ` (published ${a.published_on})` : ""}`);
+  return `<already_reported>\n${lines.join("\n")}\n</already_reported>\n\n`;
 }

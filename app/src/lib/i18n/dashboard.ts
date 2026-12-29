@@ -62,6 +62,7 @@ export const DASHBOARD_TEXT = {
   statusUnchanged: "unchanged",
   statusInsignificant: "minor change",
   statusOlderPost: "older post",
+  statusAlreadyReported: "already reported",
   statusError: "error",
 
   // Kinds of official sources
