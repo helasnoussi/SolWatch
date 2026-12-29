@@ -3,6 +3,7 @@ import { VerdictSchema } from "@/lib/analyze";
 
 const valid = {
   is_significant: true,
+  already_reported: false,
   title: "Quillfern pauses its SOL/USDC pool",
   summary: "Deposits and borrows are paused while the team investigates.",
   severity: 3,
@@ -33,5 +34,16 @@ describe("Claude verdict schema", () => {
     const missing: Partial<typeof valid> = { ...valid };
     delete missing.summary;
     expect(VerdictSchema.safeParse(missing).success).toBe(false);
+  });
+});
+
+describe("already reported items", () => {
+  it("lists recent alerts for the agent, or nothing when there are none", async () => {
+    const { alreadyReported } = await import("@/lib/analyze");
+    expect(alreadyReported([])).toBe("");
+    expect(alreadyReported(undefined)).toBe("");
+    expect(alreadyReported([{ title: "Agave v4.5.2", published_on: "2026-12-22" }, { title: "JIP-43", published_on: null }])).toBe(
+      "<already_reported>\n- Agave v4.5.2 (published 2026-12-22)\n- JIP-43\n</already_reported>\n\n",
+    );
   });
 });

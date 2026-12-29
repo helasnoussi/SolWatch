@@ -8,11 +8,13 @@ const scrapePage = vi.fn();
 const analyzeChange = vi.fn();
 const logAlertOnchain = vi.fn();
 const translateChange = vi.fn(async () => 0);
+const recentAlertsFor = vi.fn(async (): Promise<{ title: string; published_on: string | null }[]> => []);
 
 vi.mock("@/lib/firecrawl", () => ({ scrapePage }));
 vi.mock("@/lib/analyze", () => ({ analyzeChange }));
 vi.mock("@/lib/solana/agent", () => ({ logAlertOnchain }));
 vi.mock("@/lib/alert-translations", () => ({ translateChange }));
+vi.mock("@/lib/recent-alerts", () => ({ recentAlertsFor }));
 vi.mock("@/lib/supabase/admin", () => ({
   createSupabaseAdmin: () => ({
     from: (table: string) => ({
@@ -51,6 +53,7 @@ const w = (id: string, over: Partial<{ last_content_hash: string | null; label: 
 
 const verdict = (language: string) => ({
   is_significant: true,
+  already_reported: false,
   title: `title ${language}`,
   summary: `summary ${language}`,
   severity: 2,
@@ -138,16 +141,52 @@ describe("one analysis per URL", () => {
     expect(watchUpdates[0].row.last_content_hash).toBe(toHex(sha256("new page")));
   });
 
-  it("marks only the affected language when its verdict is not significant", async () => {
+  it("lets the English verdict decide for every language; the others only write their text", async () => {
     languages["u-b"] = "fr";
     analyzeChange.mockImplementation(async ({ language }: { language: string }) =>
-      language === "French" ? { ...verdict(language), is_significant: false } : verdict(language),
+      language === "French" ? { ...verdict(language), is_significant: false, severity: 3 } : verdict(language),
     );
     const results = await checkUrl([w("a"), w("b")]);
 
+    expect(analyzeChange.mock.calls[0][0].language).toBe("English");
     expect(results.get("a")?.status).toBe("alert");
-    expect(results.get("b")).toEqual({ status: "insignificant" });
-    expect(logAlertOnchain).toHaveBeenCalledTimes(1);
+    expect(results.get("b")?.status).toBe("alert");
+    expect(logAlertOnchain).toHaveBeenCalledTimes(2);
+    const fr = inserted.find((r) => r.watch_id === "b");
+    expect(fr?.title).toBe("title French");
+    expect(fr?.severity).toBe(2);
+  });
+
+  it("alerts nobody when the lead verdict is not significant, without asking the other languages", async () => {
+    languages["u-b"] = "fr";
+    analyzeChange.mockImplementation(async ({ language }: { language: string }) =>
+      language === "English" ? { ...verdict(language), is_significant: false } : verdict(language),
+    );
+    const results = await checkUrl([w("a"), w("b")]);
+
+    expect(analyzeChange).toHaveBeenCalledTimes(1);
+    expect([...results.values()]).toEqual([{ status: "insignificant" }, { status: "insignificant" }]);
+    expect(logAlertOnchain).not.toHaveBeenCalled();
+  });
+
+  it("shows the agent what was reported lately and skips an item already reported", async () => {
+    recentAlertsFor.mockResolvedValueOnce([{ title: "Solana 2026 Year in Review", published_on: "2026-12-28" }]);
+    analyzeChange.mockImplementation(async ({ language }: { language: string }) => ({
+      ...verdict(language),
+      is_significant: false,
+      already_reported: true,
+    }));
+    const results = await checkUrl([w("a"), w("b")]);
+
+    expect(recentAlertsFor).toHaveBeenCalledWith(URL);
+    expect(analyzeChange.mock.calls[0][0].recentAlerts).toEqual([
+      { title: "Solana 2026 Year in Review", published_on: "2026-12-28" },
+    ]);
+    expect([...results.values()]).toEqual([{ status: "insignificant" }, { status: "insignificant" }]);
+    expect(inserted).toEqual([]);
+    expect(logAlertOnchain).not.toHaveBeenCalled();
+    const update = watchUpdates.find((u) => u.row.last_status === "already reported");
+    expect(update?.ids.sort()).toEqual(["a", "b"]);
   });
 
   it("saves no alert, proof or post when the item was published long ago", async () => {
