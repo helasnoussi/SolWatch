@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { translateRecentPublicAlerts } from "@/lib/alert-translations";
 import { checkUrl, type Watch } from "@/lib/pipeline";
 import { reconcileMonitors } from "@/lib/shared-monitors";
+import { isPreviewDeployment } from "@/lib/site";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { groupByUrl } from "@/lib/watch-groups";
 
@@ -22,7 +23,9 @@ export async function GET(request: NextRequest) {
     .order("last_checked_at", { ascending: true, nullsFirst: true });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const groups = groupByUrl((watches ?? []) as Watch[]);
+  // A preview's demo page sits behind Vercel authentication: scraping it only
+  // returns the login redirect.
+  const groups = groupByUrl(((watches ?? []) as Watch[]).filter((w) => !isPreviewDeployment(w.url)));
   const results = [];
   for (const group of groups) {
     const byWatch = await checkUrl(group);
