@@ -1,11 +1,16 @@
 "use client";
 
 import { Analytics } from "@vercel/analytics/next";
+import { analyticsUrl } from "@/lib/analytics-url";
 
-/**
- * Vercel Web Analytics (cookieless page views). Query strings are dropped
- * before sending so sign-in tokens or other parameters never leave the app.
- */
+/** Vercel Web Analytics (cookieless page views), filtered by analyticsUrl. */
 export function PageAnalytics() {
-  return <Analytics beforeSend={(event) => ({ ...event, url: event.url.split("?")[0] })} />;
+  return (
+    <Analytics
+      beforeSend={(event) => {
+        const url = analyticsUrl(event.url);
+        return url ? { ...event, url } : null;
+      }}
+    />
+  );
 }
