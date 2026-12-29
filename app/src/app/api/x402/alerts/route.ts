@@ -12,7 +12,9 @@ const SOLANA_DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 /** Price per call, settled in devnet USDC. */
 const PRICE = "$0.001";
 /** Receives the payments. Defaults to the agent wallet that signs the proofs. */
-const PAY_TO = process.env.X402_PAY_TO ?? "B7ZDvZfrBsX4iMt7fzVYjESie2zd6VB21iG8ohTAwo8K";
+// The program upgrade authority (a Ledger): unlike the agent key, it does
+// not change when the agent key is rotated, and payments never sit in a hot key.
+const PAY_TO = process.env.X402_PAY_TO ?? "411AgiS53yvfdDRQSRLuu84N76nbftm44KmXkmiRmjvF";
 
 const server = new x402ResourceServer(
   new HTTPFacilitatorClient({ url: process.env.X402_FACILITATOR_URL ?? "https://x402.org/facilitator" }),
