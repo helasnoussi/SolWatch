@@ -5,8 +5,8 @@ import { SlotText } from "@/components/slot-text";
 import { dashboardText, type DashboardText } from "@/lib/i18n/dashboard";
 import { pageLanguage } from "@/lib/languages";
 
-const CONTACT = "solwatchapp@gmail.com";
-const UPDATED = "2026-12-18";
+const CONTACT = "contact@solwatchapp.com";
+const UPDATED = "2027-01-02";
 
 /** Each service that receives data, and exactly what it receives. */
 const SERVICES: { name: string; role: keyof DashboardText }[] = [
