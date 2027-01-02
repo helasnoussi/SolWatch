@@ -10,7 +10,7 @@ Solana protocols publish their security notices and governance changes in Englis
 
 ## Traction
 
-As of December 29, 2026, the agent has anchored **249 alerts from real sources** on Solana devnet since November 29. They cover **159 changes** it detected on 12 official ecosystem sources: Solana news, the Solana, Jito, Marinade and Pyth forums, Jupiter research (since retired), Drift updates, the Anza and Helius blogs, and the Agave, Jito-Solana and Firedancer validator releases. It has kept running on its own since the hackathon ended: forums, validator releases, network status and feature activations are read through their APIs every 10 minutes, the other pages every 12 hours. The latest alerts are public at [/alerts](https://sol-watch-phi.vercel.app/alerts).
+As of December 29, 2026, the agent has anchored **249 alerts from real sources** on Solana devnet since November 29. They cover **159 changes** it detected on 12 official ecosystem sources: Solana news, the Solana, Jito, Marinade and Pyth forums, Jupiter research (since retired), Drift updates, the Anza and Helius blogs, and the Agave, Jito-Solana and Firedancer validator releases. It has kept running on its own since the hackathon ended: forums, validator releases, network status and feature activations are read through their APIs every 10 minutes, the other pages every 12 hours. The latest alerts are public at [/alerts](https://www.solwatchapp.com/alerts).
 
 The [registry counter `8os4rWy1…`](https://explorer.solana.com/address/8os4rWy1D8dsNU8Jvj3kvGGUHd8JVutPayjFP6EHLaU7?cluster=devnet) reads 349: the 100 other alerts come from the fictional demo blog used in the walkthrough below (including its three sample alerts translated into the 11 other alert languages, each with its own proof) and from test pages. That is also where all 35 *critical* alerts so far come from: no real source has announced anything the agent rated critical yet.
 
@@ -30,17 +30,17 @@ Demo video (3 min): **https://youtu.be/41CU_LndGtM**
 
 Follow the build: **[@SolWatchApp on X](https://x.com/SolWatchApp)** · Alerts on Telegram: **[t.me/SolWatchAlerts](https://t.me/SolWatchAlerts)**
 
-Live demo: **https://sol-watch-phi.vercel.app** · Latest alerts, no sign-in: [/alerts](https://sol-watch-phi.vercel.app/alerts) · On-chain proof example: [/proof/DGH4NSii…](https://sol-watch-phi.vercel.app/proof/DGH4NSiiXdZba8KyheXNThzZWu7VzUqjiBtBxaV4TG8s) · x402 payment example: [tx 4fzVKm…](https://explorer.solana.com/tx/4fzVKm4coPa8AwTMhB4jQ6ixirg18uFY85VRcai31QBT8U2aQXWtkEcsktAgDeo5DkSzAKGCbkAPbFADM4Xe38q5?cluster=devnet)
+Live demo: **https://www.solwatchapp.com** · Latest alerts, no sign-in: [/alerts](https://www.solwatchapp.com/alerts) · On-chain proof example: [/proof/DGH4NSii…](https://www.solwatchapp.com/proof/DGH4NSiiXdZba8KyheXNThzZWu7VzUqjiBtBxaV4TG8s) · x402 payment example: [tx 4fzVKm…](https://explorer.solana.com/tx/4fzVKm4coPa8AwTMhB4jQ6ixirg18uFY85VRcai31QBT8U2aQXWtkEcsktAgDeo5DkSzAKGCbkAPbFADM4Xe38q5?cluster=devnet)
 
 ## Try it in two minutes
 
-1. Open **https://sol-watch-phi.vercel.app/login** and click **Try it instantly, no email** (guest account).
-2. Click **+ Try it with our demo protocol blog**. It watches [`/demo`](https://sol-watch-phi.vercel.app/demo), a fictional protocol blog ("Quillfern Finance", not a real project) and attaches a Firecrawl Monitor to it.
+1. Open **https://www.solwatchapp.com/login** and click **Try it instantly, no email** (guest account).
+2. Click **+ Try it with our demo protocol blog**. It watches [`/demo`](https://www.solwatchapp.com/demo), a fictional protocol blog ("Quillfern Finance", not a real project) and attaches a Firecrawl Monitor to it.
 3. Press **Check now** once (first snapshot), then **Publish a demo announcement**.
 4. Press **Run monitor now** (Firecrawl detects the change and calls our webhook) or **Check now** (direct scrape). About 30–60 seconds later the alert appears, its severity jingle plays and the voice reads it.
 5. Open **✓ Verify on-chain proof** and press **Verify against Solana**.
 6. Pick a language in **Alert language**, then press 🎙 **Ask SolWatch out loud** and ask "any critical alerts?". Headphones help. In a noisy room, press **✓ Done talking** after your question (or type it): voices around you can keep the agent waiting for the end of your sentence. Say "stop" or "bye" to end the call.
-7. Run `curl -i https://sol-watch-phi.vercel.app/api/x402/alerts` to see the `402 Payment Required` terms other AI agents pay to read the verified feed (see [x402](#pay-per-call-feed-for-ai-agents-x402)).
+7. Run `curl -i https://www.solwatchapp.com/api/x402/alerts` to see the `402 Payment Required` terms other AI agents pay to read the verified feed (see [x402](#pay-per-call-feed-for-ai-agents-x402)).
 
 To follow real protocols, open **Suggested official Solana sources** and add Solana news, Solana network status, Solana feature activations, the Agave, Firedancer or Jito-Solana validator client releases, the Solana, Jito, Marinade or Pyth governance forums, Drift, Anza or Helius in one click (as many pages as there are suggested sources, 13 today, at most 5 of them pages of your own).
 
@@ -56,7 +56,7 @@ To follow real protocols, open **Suggested official Solana sources** and add Sol
 4. **Speak.** ElevenLabs turns the alert into audio in the user's language (12 languages), stored privately in Supabase Storage. The voice is generated on first listen (play button, or right away when "Read new alerts aloud" is on), so only alerts someone hears cost ElevenLabs credits, and an exhausted quota never leaves an alert without a voice for good: pressing play again later generates it. Alerts with identical text share one generated file. In the dashboard each alert starts with a jingle that tells the severity by ear (three sounds generated with ElevenLabs Sound Effects, see `app/scripts/jingles.mts`).
 5. **Prove.** The agent wallet calls the SolWatch Anchor program, which emits the hashes in an `AlertRecorded` event with the on-chain clock time. The transaction signature is the proof; it costs only the 5,000-lamport fee.
 6. **Ask.** A voice analyst built on ElevenAgents (Claude Haiku + the same voice) answers questions such as "any critical alerts this week?". It receives only the signed-in user's alerts, read with their session under RLS, and speaks in their language. It hangs up by itself when the user says stop or goodbye, or after 20 seconds of silence. Config: `app/scripts/agent.mts`.
-7. **Verify.** Anyone can open `/proof/<transaction signature>`: the page reads the transaction directly from Solana and re-hashes the alert text in the browser to show it was not altered. Alerts about the official sources are public: [`/alerts`](https://sol-watch-phi.vercel.app/alerts) lists the latest ones, and their proof pages show the alert text, so a shared proof link says what it proves. Alerts logged before 2026-12-10 have their own Alert account and keep working at `/proof/<alert PDA>`.
+7. **Verify.** Anyone can open `/proof/<transaction signature>`: the page reads the transaction directly from Solana and re-hashes the alert text in the browser to show it was not altered. Alerts about the official sources are public: [`/alerts`](https://www.solwatchapp.com/alerts) lists the latest ones, and their proof pages show the alert text, so a shared proof link says what it proves. Alerts logged before 2026-12-10 have their own Alert account and keep working at `/proof/<alert PDA>`.
 8. **Broadcast.** New English alerts about the official sources are also posted to the public Telegram channel [@SolWatchAlerts](https://t.me/SolWatchAlerts), with the source and the proof link. Alerts about an item published more than 7 days earlier are not posted, so a page that resurfaces old posts does not flood the channel. The channel is optional: without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHANNEL`, nothing is sent, and a Telegram outage never blocks an alert (`app/src/lib/telegram-channel.ts`).
 9. **Personal alerts on Telegram.** In the dashboard, **Get alerts on Telegram** opens [@SolWatchAppBot](https://t.me/SolWatchAppBot) with a one-time link (valid 15 minutes, only its SHA-256 is stored); pressing Start links the account. Every new alert about the user's own watches then also arrives as a private message, in their alert language, with the proof link. `/stop`, **Disconnect** or blocking the bot unlinks it (`app/src/lib/telegram-personal.ts`, webhook `app/src/app/api/telegram/webhook`).
 9. **Sell to other agents.** Other AI agents can buy the verified alert feed per call with [x402](https://www.x402.org) payments in USDC on Solana (see below).
@@ -70,7 +70,7 @@ To follow real protocols, open **Suggested official Solana sources** and add Sol
 3. SolWatch checks the payment through the public x402 facilitator (which also pays the network fee), serves the feed, and the payment is settled on-chain only if the response succeeded. The receipt, with the transaction signature, comes back in `PAYMENT-RESPONSE`.
 
 ```bash
-curl -i https://sol-watch-phi.vercel.app/api/x402/alerts          # → 402 with the payment terms
+curl -i https://www.solwatchapp.com/api/x402/alerts          # → 402 with the payment terms
 
 # A paying agent (needs devnet USDC from https://faucet.circle.com, no SOL needed)
 cd app

@@ -2,14 +2,14 @@
 export function siteUrl(): string {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, "");
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return host ? `https://${host}` : "https://sol-watch-phi.vercel.app";
+  return host ? `https://${host}` : "https://www.solwatchapp.com";
 }
 
 /**
  * True for a deployment URL of this Vercel project other than production:
  * Vercel names them sol-watch-<hash>-sol-watch.vercel.app and
  * sol-watch-git-<branch>-sol-watch.vercel.app (production is
- * sol-watch-phi.vercel.app).
+ * www.solwatchapp.com, still also served at sol-watch-phi.vercel.app).
  */
 export function isPreviewDeployment(url: string): boolean {
   try {

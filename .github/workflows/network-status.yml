@@ -20,4 +20,4 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           curl -fsS --max-time 120 -H "Authorization: Bearer $CRON_SECRET" \
-            https://sol-watch-phi.vercel.app/api/status-check
+            https://www.solwatchapp.com/api/status-check
