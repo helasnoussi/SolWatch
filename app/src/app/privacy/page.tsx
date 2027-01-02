@@ -13,6 +13,7 @@ const SERVICES: { name: string; role: keyof DashboardText }[] = [
   { name: "Supabase", role: "privacyServiceSupabase" },
   { name: "Vercel", role: "privacyServiceVercel" },
   { name: "Brevo", role: "privacyServiceBrevo" },
+  { name: "Porkbun, Google (Gmail)", role: "privacyServiceEmail" },
   { name: "Firecrawl", role: "privacyServiceFirecrawl" },
   { name: "Anthropic (Claude)", role: "privacyServiceAnthropic" },
   { name: "ElevenLabs", role: "privacyServiceElevenLabs" },

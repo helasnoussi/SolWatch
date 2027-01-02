@@ -220,7 +220,10 @@ export const DASHBOARD_TEXT = {
   privacyServiceSupabase: "Database, sign-in and audio files. Hosted in the EU (Ireland).",
   privacyServiceVercel:
     "Hosts the app (servers in Dublin) and counts page views without cookies. Links are counted without their query string, so sign-in tokens are never sent.",
-  privacyServiceBrevo: "Sends the sign-in emails. Clicks on the sign-in link are counted anonymously.",
+  privacyServiceBrevo:
+    "Sends the sign-in emails and the replies from contact@solwatchapp.com. Clicks on the sign-in link are counted anonymously.",
+  privacyServiceEmail:
+    "Receive the emails you send to contact@solwatchapp.com: Porkbun forwards them to a Gmail inbox, where they are stored.",
   privacyServiceFirecrawl: "Fetches the pages you watch. It receives their URLs, never your email.",
   privacyServiceAnthropic: "Reads what changed on a watched page and writes the alert summary.",
   privacyServiceElevenLabs:
